@@ -48,17 +48,17 @@ export function getSpec(problem: Problem) {
 
 /**
  * 答えを読み、問題・差分・観点図鑑と突き合わせる。不正ならビルドを失敗させる。
- * 答えがない問題は、ALLOW_MISSING_ANSWERS=1 のときだけ通す（answers ブランチを手元に置いていない開発時用）。
+ * 答えがない問題は警告だけ出して null を返す（練習画面では答え合わせができない状態で表示する）。
  */
+const warned = new Set<string>();
 export async function getAnswer(problem: Problem) {
   const answer = await readAnswer(problem.id);
   if (!answer) {
-    if (process.env.ALLOW_MISSING_ANSWERS === '1') return null;
-    throw new Error(
-      `答えがありません: ${answerFile(problem.id)}\n` +
-        'answers ブランチを answers/ に置いてください（git worktree add answers answers）。' +
-        '答えなしで確かめるだけなら ALLOW_MISSING_ANSWERS=1 を付けます',
-    );
+    if (!warned.has(problem.id)) {
+      warned.add(problem.id);
+      console.warn(`[review-drill] 答えがありません: ${answerFile(problem.id)}（answers ブランチを answers/ に置くと読み込みます）`);
+    }
+    return null;
   }
   const [files, perspectives] = await Promise.all([getFiles(problem), getPerspectives()]);
   const errors = checkAnswer(answer, {

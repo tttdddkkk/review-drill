@@ -1,7 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import Practice from '../../components/Practice.vue';
-import { getProblems, getFiles, getSpec, getPerspectives, type Problem } from '../../lib/problems';
+import { getProblems, getFiles, getSpec, getPerspectives, getAnswer, type Problem } from '../../lib/problems';
 import { url } from '../../lib/url';
 
 export async function getStaticPaths() {
@@ -11,6 +11,8 @@ export async function getStaticPaths() {
 const { problem } = Astro.props as { problem: Problem };
 const files = await getFiles(problem);
 const spec = getSpec(problem);
+// 答えの中身は渡さず、あるかどうかだけを渡す
+const hasAnswer = (await getAnswer(problem)) !== null;
 // チェックリストは観点図鑑の全体（この問題の想定観点は答えのJSONの側に入れる）
 const checklist = (await getPerspectives()).map(({ slug, title, category, look_at, examples }) => ({
   slug,
@@ -39,6 +41,7 @@ const { source } = problem.data;
     spec={spec}
     checklist={checklist}
     answerUrl={url(`/answers/${problem.id}.json`)}
+    hasAnswer={hasAnswer}
     perspectiveBase={url('/perspectives/')}
   />
 </Base>

@@ -20,6 +20,7 @@ const props = defineProps<{
   spec: { no: number; text: string; block: number; heading: boolean }[];
   checklist: ChecklistItem[];
   answerUrl: string;
+  hasAnswer: boolean;
   perspectiveBase: string;
 }>();
 
@@ -47,7 +48,8 @@ async function reveal() {
   <div class="practice">
     <div class="toolbar">
       <span class="muted">自分のコメント {{ commentCount }} 件</span>
-      <button v-if="!s.answer" type="button" class="btn primary" :disabled="s.loading" @click="reveal">
+      <span v-if="!hasAnswer" class="muted">この問題の答えはまだありません</span>
+      <button v-else-if="!s.answer" type="button" class="btn primary" :disabled="s.loading" @click="reveal">
         {{ s.loading ? '読み込み中…' : '答え合わせ' }}
       </button>
       <span v-else class="muted">
