@@ -1,6 +1,6 @@
 # コードレビュー練習リポジトリ 仕様書
 
-最終更新: 2026-11-27（変更の経路と、答えがない問題の扱いを追記）
+最終更新: 2026-11-27（変更の経路、答えがない問題の扱い、問題・答えのデータの補足を追記）
 
 ## 1. 概要
 
@@ -87,13 +87,16 @@ source:
   repo: vitejs/vite
   pr: 12345
   url: https://github.com/vitejs/vite/pull/12345
-  base_sha: <レビュー前の差分の基点>
-  head_sha: <最初のレビューより前の最後のコミット>
+  base_sha: "<レビュー前の差分の基点>"
+  head_sha: "<最初のレビューより前の最後のコミット>"
 perspectives: [async-cleanup]   # 想定される観点（答え合わせ後に表示）
 created: 2026-11-27
 ---
 <!-- mode: spec の場合、ここに仕様（紐付いたIssue本文の要約）を書く -->
 ```
+
+- `id`：リポジトリ名と4桁の連番（`vitejs/vite` なら `vite-0001`、`vuejs/core` なら `core-0001`）。取得スクリプトの `--id` で手で指定もできる
+- `base_sha` / `head_sha`：必ず引用符で囲む。数字だけのSHAがYAMLで数値として読まれ、ビルドが失敗するのを防ぐため
 
 ### 答え（`answers` ブランチ、`<id>.json`）
 
@@ -106,6 +109,7 @@ created: 2026-11-27
     {
       "file": "packages/vite/src/node/server/index.ts",
       "line": 42,
+      "side": "RIGHT",
       "spec_ref": null,
       "perspective": "async-cleanup",
       "note": "watcherを閉じていない",
@@ -121,7 +125,9 @@ created: 2026-11-27
 }
 ```
 
-- `spec_ref`：仕様照合モードで、指摘が仕様のどの文に対応するか（該当しなければ `null`）
+- `side`：`RIGHT`（既定）なら `line` は変更後の行番号、`LEFT` なら変更前（削除された行）の行番号。GitHubの行コメントと同じ
+- `file` / `line`：`null` にできる。`line` だけ `null` ならファイル全体への指摘。両方 `null` なら、仕様の「抜け」のようにコードに場所がない指摘で、`spec_ref` だけを書く
+- `spec_ref`：仕様照合モードで、指摘が仕様のどの文に対応するか（該当しなければ `null`）。文の番号は、問題ファイルの本文を段落・行と「。」で区切って1から数える（練習画面の S1, S2… と同じ）
 - `docs`：公式ドキュメントへのリンク。参照先は MDN、各フレームワークの公式ドキュメント、WAI-ARIA APG、仕様書（HTML Living Standard など）に限る。ブログ記事は使わない。バージョン付きのURLがある場合はそちらを優先する
 
 ### 観点図鑑（`src/content/perspectives/<slug>.md`）
