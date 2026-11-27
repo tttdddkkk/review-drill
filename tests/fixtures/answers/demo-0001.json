@@ -1,0 +1,25 @@
+{
+  "id": "demo-0001",
+  "items": [
+    {
+      "file": "src/useClock.ts",
+      "line": 6,
+      "perspective": "async-cleanup",
+      "note": "setInterval の戻り値を保持しておらず、アンマウント時に clearInterval していない",
+      "docs": [
+        {
+          "title": "MDN: clearInterval()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/clearInterval",
+          "checked": "2026-11"
+        }
+      ]
+    },
+    {
+      "file": "src/useClock.ts",
+      "line": 8,
+      "side": "LEFT",
+      "perspective": "workaround-removal",
+      "note": "公開していた VERSION を消しており、使っている側が壊れる"
+    }
+  ]
+}

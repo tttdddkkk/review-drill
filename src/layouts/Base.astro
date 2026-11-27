@@ -1,0 +1,33 @@
+---
+import { url } from '../lib/url';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  wide?: boolean;
+}
+const { title, wide = false } = Astro.props;
+---
+
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>{title} | review-drill</title>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href={url('/')}>review-drill</a>
+      <nav>
+        <a href={url('/')}>問題</a>
+        <a href={url('/perspectives/')}>観点図鑑</a>
+        <a href={url('/checklist/')}>チェックリスト</a>
+      </nav>
+    </header>
+    <main class:list={['container', { wide }]}>
+      <slot />
+    </main>
+  </body>
+</html>

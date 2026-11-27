@@ -1,0 +1,47 @@
+---
+import Base from '../../layouts/Base.astro';
+import PerspectiveExamples from '../../components/PerspectiveExamples.astro';
+import { getPerspectives, getProblems, type Perspective, type Problem } from '../../lib/problems';
+import { CATEGORY_LABELS } from '../../lib/site.mjs';
+import { url } from '../../lib/url';
+
+export async function getStaticPaths() {
+  const problems = await getProblems();
+  return (await getPerspectives()).map((perspective) => ({
+    params: { slug: perspective.slug },
+    props: { perspective, problems: problems.filter((p) => p.data.perspectives.includes(perspective.slug)) },
+  }));
+}
+
+const { perspective: p, problems } = Astro.props as { perspective: Perspective; problems: Problem[] };
+---
+
+<Base title={p.title}>
+  <h1>{p.title}</h1>
+  <p><span class="badge">{CATEGORY_LABELS[p.category]}</span> <span class="muted">{p.slug}</span></p>
+  <h2>見るところ</h2>
+  <p>{p.look_at}</p>
+  <h2>具体例</h2>
+  {p.examples.length ? <PerspectiveExamples perspective={p} /> : <p class="muted">まだありません。</p>}
+  <h2>この観点の問題</h2>
+  {
+    problems.length ? (
+      <ul class="card-list">
+        {problems.map((q) => (
+          <li>
+            <a href={url(`/problems/${q.id}/`)}>{q.id}</a> <span class="badge">{q.data.mode === 'spec' ? '仕様照合' : '通常'}</span>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <p class="muted">まだありません。</p>
+    )
+  }
+</Base>
+
+<style>
+  h2 {
+    font-size: 1.05rem;
+    margin-top: 1.5rem;
+  }
+</style>

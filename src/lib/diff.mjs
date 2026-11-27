@@ -1,0 +1,82 @@
+// 差分の取得（キャッシュ付き）と解析。
+// 解析は diff2html のパーサーだけを使い、表示用の形はここで作る。
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { parse } from 'diff2html';
+import { paths } from './paths.mjs';
+
+export function diffCacheFile(base, head) {
+  return path.join(paths.diffCache, `${base}...${head}.diff`);
+}
+
+/**
+ * base...head の差分を返す。キャッシュにあればそれを使い、なければ GitHub API から取得して保存する。
+ * SHA の中身は変わらないので、キャッシュは消さない限り有効。
+ */
+export async function loadDiff({ repo, base, head }) {
+  const file = diffCacheFile(base, head);
+  try {
+    return await fs.readFile(file, 'utf8');
+  } catch (e) {
+    if (e.code !== 'ENOENT') throw e;
+  }
+  const url = `https://api.github.com/repos/${repo}/compare/${base}...${head}`;
+  const headers = { Accept: 'application/vnd.github.diff', 'User-Agent': 'review-drill-build' };
+  const token = process.env.GITHUB_TOKEN;
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(url, { headers });
+  if (!res.ok) {
+    throw new Error(
+      `差分を取得できませんでした（${res.status}）: ${repo} ${base.slice(0, 7)}...${head.slice(0, 7)}` +
+        (token ? '' : '。GITHUB_TOKEN を設定すると API の制限が緩くなります'),
+    );
+  }
+  const text = await res.text();
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, text);
+  return text;
+}
+
+const STATUS = (f) =>
+  f.isNew ? 'added' : f.isDeleted ? 'deleted' : f.isRename ? 'renamed' : 'modified';
+
+const KIND = { insert: 'add', delete: 'del', context: 'ctx' };
+
+/**
+ * unified diff を表示用の形にする。
+ * @returns {{ name: string, oldName: string, status: string, hunks: { header: string, rows: { kind: 'add'|'del'|'ctx', oldNo: number|null, newNo: number|null, text: string }[] }[] }[]}
+ */
+export function parseDiff(text) {
+  return parse(text).map((f) => {
+    const name = f.newName === '/dev/null' ? f.oldName : f.newName;
+    return {
+      name,
+      oldName: f.oldName,
+      status: STATUS(f),
+      hunks: f.blocks.map((b) => ({
+        header: b.header,
+        rows: b.lines
+          // "\ No newline at end of file" は行として扱わない
+          .filter((l) => !l.content.startsWith('\\'))
+          .map((l) => ({
+            kind: KIND[l.type],
+            oldNo: l.oldNumber ?? null,
+            newNo: l.newNumber ?? null,
+            text: l.content.slice(1),
+          })),
+      })),
+    };
+  });
+}
+
+/** 行コメントの位置。RIGHT は変更後、LEFT は変更前の行番号（GitHub の side と同じ） */
+export const rowSide = (row) => (row.kind === 'del' ? 'LEFT' : 'RIGHT');
+export const rowLine = (row) => (row.kind === 'del' ? row.oldNo : row.newNo);
+export const lineKey = (file, side, line) => `${file}:${side}:${line}`;
+
+/** 差分の中に、その位置の行があるか */
+export function hasLine(files, file, side, line) {
+  const f = files.find((x) => x.name === file);
+  if (!f) return false;
+  return f.hunks.some((h) => h.rows.some((r) => rowSide(r) === side && rowLine(r) === line));
+}

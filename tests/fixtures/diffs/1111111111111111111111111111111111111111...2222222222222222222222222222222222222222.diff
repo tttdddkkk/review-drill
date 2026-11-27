@@ -1,0 +1,36 @@
+diff --git a/src/useClock.ts b/src/useClock.ts
+index 0000001..0000002 100644
+--- a/src/useClock.ts
++++ b/src/useClock.ts
+@@ -1,8 +1,14 @@
+-import { ref } from 'vue';
++import { ref, onMounted } from 'vue';
+ 
+ export function useClock() {
+   const now = ref(new Date());
+-  return { now };
++  onMounted(() => {
++    setInterval(() => {
++      now.value = new Date();
++    }, 1000);
++  });
++  /* 表示用の文字列。
++     秒は出さない */
++  const label = () => now.value.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
++  return { now, label };
+ }
+-
+-export const VERSION = 1;
+diff --git a/src/Clock.vue b/src/Clock.vue
+new file mode 100644
+index 0000000..0000003
+--- /dev/null
++++ b/src/Clock.vue
+@@ -0,0 +1,7 @@
++<script setup lang="ts">
++import { useClock } from './useClock';
++const { label } = useClock();
++</script>
++<template>
++  <div @click="label">{{ label() }}</div>
++</template>

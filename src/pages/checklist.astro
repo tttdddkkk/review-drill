@@ -1,0 +1,42 @@
+---
+import Base from '../layouts/Base.astro';
+import { getPerspectives } from '../lib/problems';
+import { checklistMarkdown } from '../lib/site.mjs';
+import { url } from '../lib/url';
+
+const md = checklistMarkdown(await getPerspectives());
+---
+
+<Base title="観点チェックリスト">
+  <h1>観点チェックリスト</h1>
+  <p class="muted">
+    観点図鑑から生成した、PRテンプレートに貼るための Markdown です。
+    <a href={url('/checklist.md')}>checklist.md</a> としても取得できます。
+  </p>
+  <p><button type="button" class="btn" id="copy">Markdown をコピー</button> <span id="copied" class="muted" aria-live="polite"></span></p>
+  <pre id="md">{md}</pre>
+</Base>
+
+<script>
+  const btn = document.getElementById('copy')!;
+  const out = document.getElementById('copied')!;
+  btn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(document.getElementById('md')!.textContent ?? '');
+      out.textContent = 'コピーしました';
+    } catch {
+      out.textContent = 'コピーできませんでした。手で選択してください';
+    }
+  });
+</script>
+
+<style>
+  pre {
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    overflow-x: auto;
+    white-space: pre-wrap;
+  }
+</style>

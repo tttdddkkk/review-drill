@@ -1,0 +1,7 @@
+repos:            # 手動実行の対象。フロントエンドのリポジトリだけにする
+  - vitejs/vite
+  - vuejs/core
+  - adobe/react-spectrum
+  - radix-ui/primitives
+count: 1          # 1回の実行で作る問題数
+obsolescence_months: 12

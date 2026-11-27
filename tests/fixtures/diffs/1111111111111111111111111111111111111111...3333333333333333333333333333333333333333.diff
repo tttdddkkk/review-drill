@@ -1,0 +1,17 @@
+diff --git a/src/search.ts b/src/search.ts
+index 0000001..0000004 100644
+--- a/src/search.ts
++++ b/src/search.ts
+@@ -1,3 +1,10 @@
+-export function search(items: string[], q: string) {
+-  return items.filter((i) => i.includes(q));
++export function search(items: string[], q: string, limit = 20) {
++  const query = q.trim();
++  if (query === '') return [];
++  return items
++    .filter((i) => i.toLowerCase().includes(query.toLowerCase()))
++    .slice(0, limit);
+ }
++
++export const highlight = (text: string, q: string) =>
++  text.replace(q, `<mark>${q}</mark>`);
