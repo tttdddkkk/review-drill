@@ -64,3 +64,44 @@ npm run check-answer -- answers/vite-0001.json --links   # --links でリンク�
 - 答えの `side`：`RIGHT`（既定）なら `line` は変更後の行番号、`LEFT` なら変更前（削除行）の行番号。GitHub の行コメントと同じ
 - 答えの `file`・`line` は null にできる。`line` が null ならファイル全体への指摘、両方 null なら仕様の文（`spec_ref`）だけへの指摘（仕様の「抜け」など）
 - `spec_ref` は練習画面の仕様に付く S1, S2… の番号。問題ファイルの本文を、段落・行と「。」で区切って数える
+
+## お題を作るワークフロー（手動実行）
+
+`.github/workflows/make-problem.yml`。Actions タブ・スマホの GitHub アプリ・`gh workflow run make-problem.yml` から実行する。入力欄はすべて `auto`（初期値）入り。
+
+| 入力 | auto のとき |
+| --- | --- |
+| repo | `config.yml` の `repos` を順番に回す（直前の問題の次） |
+| mode | 通常と仕様照合を交互にする |
+| perspective | 観点図鑑で具体例が多い観点を優先する |
+| count | `config.yml` の `count` |
+
+2つのジョブに分けている。
+
+1. **generate**：Claude が候補を選び、答えを作る。渡すのは読み取り専用の `GITHUB_TOKEN` だけで、Claude が使えるのはファイルの読み書きと3つのスクリプト（`search-candidates` / `fetch-problem` / `check-answer`）だけ。指示文は `.github/prompts/make-problem.md`
+2. **publish**：Claude を使わずに検証し（`scripts/check-publish.mjs`）、問題を `main`、答えを `answers` ブランチへデプロイキーで push する。変更が新しい問題と答えの追加だけでなければ push しない
+
+### 初期設定
+
+1. **Claude のトークン**：手元で `claude setup-token` を実行し、出たトークンをリポジトリのシークレット `CLAUDE_CODE_OAUTH_TOKEN` に登録する
+2. **デプロイキー**：手元で鍵を作る
+   ```sh
+   ssh-keygen -t ed25519 -N "" -C review-drill-make-problem -f review-drill-deploy-key
+   ```
+   - 公開鍵（`.pub`）を Settings → Deploy keys に登録し、「Allow write access」を付ける
+   - 秘密鍵をシークレット `DRILL_DEPLOY_KEY` に登録し、手元のファイルは消す
+   - デプロイキーはこの1本だけにする（ルールセットの例外がすべてのデプロイキーに及ぶため）
+3. **main のルールセット**（Settings → Rules → Rulesets → New branch ruleset）
+   - 対象：`main`
+   - Require a pull request before merging
+   - Require status checks to pass：`test` と `guard`（CI が一度動いたあとで候補に出る）
+   - Bypass list：`Repository admin` と `Deploy keys` だけ。`Claude` アプリは入れない
+
+ワークフローは `main` に入るまで Actions タブに出ない（手動実行のワークフローは既定のブランチにあるものだけが動く）。
+
+## CI
+
+`.github/workflows/ci.yml`。PR と `main` への push で動く。
+
+- `test`：単体テストと、テスト用のお題でのビルド
+- `guard`：コミットメッセージや PR の本文に元の OSS の PR・Issue への参照（URL や `owner/repo#123`）がないこと、お題のワークフローのコミットが問題ファイルの追加だけであることを確かめる

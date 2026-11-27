@@ -2,7 +2,10 @@
 // PRのURLから、問題のメタ情報と答えの元データを書き出す（SPEC 11 の 1）。
 // Claude を使わず、ローカルの gh（認証済み）で動く。
 //
-//   node scripts/fetch-problem.mjs <PRのURL> [--mode normal|spec] [--id <id>] [--force]
+//   node scripts/fetch-problem.mjs <PRのURL> [--mode normal|spec] [--id <id>] [--force] [--strict]
+//
+// --strict を付けると、選別の目安に合わないなどの注意があるときは何も書き出さずに終了コード 3 で止める
+// （お題を作るワークフローで使う）。
 //
 // 書き出すもの
 //   src/content/problems/<id>.md   問題のメタ情報（main にコミットする）
@@ -61,10 +64,11 @@ async function main() {
       mode: { type: 'string', default: 'normal' },
       id: { type: 'string' },
       force: { type: 'boolean', default: false },
+      strict: { type: 'boolean', default: false },
     },
   });
   if (positionals.length !== 1) {
-    console.error('使い方: node scripts/fetch-problem.mjs <PRのURL> [--mode normal|spec] [--id <id>] [--force]');
+    console.error('使い方: node scripts/fetch-problem.mjs <PRのURL> [--mode normal|spec] [--id <id>] [--force] [--strict]');
     process.exit(2);
   }
   if (!['normal', 'spec'].includes(values.mode)) throw new Error('--mode は normal か spec です');
@@ -102,6 +106,13 @@ async function main() {
     raw.spec_source = issues.map((i) => ({ number: i.number, title: i.title, body: i.body }));
   }
 
+  const warnings = [...selectionWarnings({ pr, files }), ...head.warnings];
+  if (raw.items.length === 0 && raw.general.length === 0) warnings.push('答えになるコメントがありません');
+  if (values.strict && warnings.length) {
+    console.error('このPRはお題にしません:\n' + warnings.map((w) => `  - ${w}`).join('\n'));
+    process.exit(3);
+  }
+
   const created = new Date().toISOString().slice(0, 10);
   const cacheFile = diffCacheFile(baseSha, head.sha);
   await fs.mkdir(path.dirname(cacheFile), { recursive: true });
@@ -115,7 +126,6 @@ async function main() {
   await fs.writeFile(`.work/${id}.raw.json`, JSON.stringify(raw, null, 2) + '\n');
   await fs.writeFile(`.work/${id}.draft.json`, JSON.stringify(draftAnswer(raw), null, 2) + '\n');
 
-  const warnings = [...selectionWarnings({ pr, files }), ...head.warnings];
   const outside = raw.items.filter((i) => !i.in_diff).length;
   console.log(`
 問題: ${problemPath}
@@ -123,7 +133,6 @@ async function main() {
 答えの元: .work/${id}.raw.json（行コメント ${raw.items.length} 件、うち差分の外 ${outside} 件、全体コメント ${raw.general.length} 件、後のコミットへのコメント ${raw.excluded.later_commits} 件は除外）
 答えの下書き: .work/${id}.draft.json
 ※ .work/ にはレビューコメントの本文が入っています。答えを見ないよう、要約は自分以外（Claude）に任せてください`);
-  if (raw.items.length === 0 && raw.general.length === 0) warnings.push('答えになるコメントがありません');
   if (warnings.length) console.log('\n注意:\n' + warnings.map((w) => `  - ${w}`).join('\n'));
 }
 

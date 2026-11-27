@@ -1,0 +1,159 @@
+# お題を作る（SPEC 7。手動実行）
+#
+# generate: Claude が候補を選び、答えを作る。GitHub への書き込み権限は持たせない
+# publish:  決まった手順で検証し、問題を main、答えを answers ブランチへデプロイキーで push する
+#
+# 必要なシークレット
+#   CLAUDE_CODE_OAUTH_TOKEN  claude setup-token で発行したトークン
+#   DRILL_DEPLOY_KEY         書き込み権限付きデプロイキーの秘密鍵（main のルールセットの例外にする）
+name: お題を作る
+
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: '対象のリポジトリ（owner/repo）。auto なら config.yml の repos を順番に回す'
+        default: auto
+      mode:
+        description: 'モード。auto なら通常と仕様照合を交互にする'
+        type: choice
+        options: [auto, normal, spec]
+        default: auto
+      perspective:
+        description: '優先する観点の slug。auto なら具体例が多い観点'
+        default: auto
+      count:
+        description: '作る問題の数（1〜5）。auto なら config.yml の count'
+        default: auto
+
+# 同時に動かすと、問題のIDがぶつかる
+concurrency:
+  group: make-problem
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+
+      - name: 依頼の内容を決める
+        env:
+          INPUT_REPO: ${{ inputs.repo }}
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_PERSPECTIVE: ${{ inputs.perspective }}
+          INPUT_COUNT: ${{ inputs.count }}
+        run: node scripts/prepare-request.mjs
+
+      - name: Claude がお題を作る
+        uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
+        env:
+          # スクリプトの gh が使う。読み取り専用
+          GH_TOKEN: ${{ github.token }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Claude アプリのトークンではなく、このジョブの読み取り専用トークンを使う
+          github_token: ${{ github.token }}
+          prompt: |
+            `.github/prompts/make-problem.md` を読み、その手順に従ってお題を作ってください。
+          claude_args: |
+            --max-turns 60
+            --allowedTools Read,Write,Edit,Glob,Grep,Bash(node scripts/search-candidates.mjs:*),Bash(node scripts/fetch-problem.mjs:*),Bash(node scripts/check-answer.mjs:*)
+
+      # 答えの本文はログに出さず、ファイルだけを次のジョブに渡す（.work/ の元データは渡さない）
+      - name: できたお題を渡す
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: problems
+          path: |
+            src/content/problems/*.md
+            answers/*.json
+            .cache/diffs/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          ssh-key: ${{ secrets.DRILL_DEPLOY_KEY }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+
+      - name: answers ブランチを置く
+        run: |
+          if git ls-remote --exit-code --heads origin answers >/dev/null; then
+            git fetch --depth=1 origin answers
+            git worktree add answers FETCH_HEAD
+            git -C answers switch -c answers
+          else
+            git worktree add --orphan -b answers answers
+          fi
+
+      - name: できたお題を受け取る
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: problems
+          path: ${{ runner.temp }}/incoming
+
+      # 新しいファイルだけを置く。既存のファイルを上書きしない
+      - name: お題を置く
+        working-directory: ${{ github.workspace }}
+        env:
+          IN: ${{ runner.temp }}/incoming
+        run: |
+          shopt -s nullglob
+          for f in "$IN"/src/content/problems/*.md; do
+            dest="src/content/problems/$(basename "$f")"
+            [ -e "$dest" ] || cp "$f" "$dest"
+          done
+          for f in "$IN"/answers/*.json; do
+            dest="answers/$(basename "$f")"
+            [ -e "$dest" ] || cp "$f" "$dest"
+          done
+          mkdir -p .cache
+          if [ -d "$IN/.cache/diffs" ]; then cp -r "$IN/.cache/diffs" .cache/; fi
+
+      - name: 検証する（範囲・形式・差分の行・リンク）
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          ids=$(node scripts/check-publish.mjs --links)
+          echo "ids=$(echo $ids)" >> "$GITHUB_OUTPUT"
+
+      # コミットメッセージには問題のIDだけを書く（元のPRのURLや owner/repo#123 を書かない：SPEC 8）
+      - name: push する
+        env:
+          IDS: ${{ steps.check.outputs.ids }}
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C answers add -A
+          git -C answers commit -m "答えを追加: $IDS"
+          git -C answers push origin answers
+          git add src/content/problems
+          git commit -m "お題を追加: $IDS"
+          git push origin HEAD:main
