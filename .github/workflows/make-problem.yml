@@ -16,7 +16,7 @@ on:
         description: '対象のリポジトリ（owner/repo）。auto なら config.yml の repos を順番に回す'
         default: auto
       mode:
-        description: 'モード。auto なら通常と仕様照合を交互にする'
+        description: 'モード。auto なら1問ごとに通常と仕様照合を交互にする'
         type: choice
         options: [auto, normal, spec]
         default: auto
