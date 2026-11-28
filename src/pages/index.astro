@@ -1,47 +1,11 @@
 ---
 import Base from '../layouts/Base.astro';
-import { getProblems, getFiles, getAnswer } from '../lib/problems';
+import { getProblemRows, MODES, MODE_LABELS, type ProblemRow } from '../lib/problem-list';
 import { url } from '../lib/url';
+import '../styles/problem-list.css';
 
-const fmt = (d: Date) => d.toISOString().slice(0, 10);
-const MODE_LABELS = { normal: '通常', spec: '仕様照合' } as const;
-
-// 同じ日に追加した問題は、リポジトリ → ID の順に並べる
-const problems = (await getProblems()).sort(
-  (a, b) =>
-    b.data.created.getTime() - a.data.created.getTime() ||
-    a.data.source.repo.localeCompare(b.data.source.repo) ||
-    a.id.localeCompare(b.id),
-);
-
-// 一覧に出すのは、答えのヒントにならない情報だけ（観点は答えの一部なので出さない）
-const rows = await Promise.all(
-  problems.map(async (p) => {
-    const files = await getFiles(p);
-    let add = 0;
-    let del = 0;
-    for (const f of files) {
-      for (const h of f.hunks) {
-        for (const r of h.rows) {
-          if (r.kind === 'add') add++;
-          else if (r.kind === 'del') del++;
-        }
-      }
-    }
-    return {
-      id: p.id,
-      mode: p.data.mode,
-      repo: p.data.source.repo,
-      created: fmt(p.data.created),
-      fileCount: files.length,
-      add,
-      del,
-      hasAnswer: (await getAnswer(p)) !== null,
-    };
-  }),
-);
-
-const count = (pred: (r: (typeof rows)[number]) => boolean) => rows.filter(pred).length;
+const rows = await getProblemRows();
+const count = (pred: (r: ProblemRow) => boolean) => rows.filter(pred).length;
 const repos = [...new Set(rows.map((r) => r.repo))].sort((a, b) => a.localeCompare(b));
 ---
 
@@ -53,13 +17,13 @@ const repos = [...new Set(rows.map((r) => r.repo))].sort((a, b) => a.localeCompa
     ) : (
       <>
         {/* 絞り込みは JS があるときだけ出す（ないときは全件をそのまま見せる） */}
-        <form class="filters" id="problem-filters" hidden>
+        <form class="problem-filters" id="problem-filters" hidden>
           <fieldset class="filter-mode">
             <legend>モード</legend>
             <label>
               <input type="radio" name="mode" value="" checked /> すべて（{rows.length}）
             </label>
-            {(['normal', 'spec'] as const).map((m) => (
+            {MODES.map((m) => (
               <label>
                 <input type="radio" name="mode" value={m} /> {MODE_LABELS[m]}（{count((r) => r.mode === m)}）
               </label>
@@ -110,7 +74,7 @@ const repos = [...new Set(rows.map((r) => r.repo))].sort((a, b) => a.localeCompa
             ))}
           </tbody>
         </table>
-        <p class="muted empty" id="problem-empty" hidden>
+        <p class="muted problem-empty" id="problem-empty" hidden>
           条件に合う問題がありません。
         </p>
       </>
@@ -118,206 +82,4 @@ const repos = [...new Set(rows.map((r) => r.repo))].sort((a, b) => a.localeCompa
   }
 </Base>
 
-<script>
-  // 絞り込み。選んだ条件は URL のクエリ（?mode=spec&repo=vuejs/core）に残し、戻ったときも同じ表示にする
-  const form = document.querySelector<HTMLFormElement>('#problem-filters');
-  if (form) {
-    const rows = [...document.querySelectorAll<HTMLTableRowElement>('.problem-table tbody tr')];
-    const countEl = document.querySelector('#problem-count')!;
-    const emptyEl = document.querySelector<HTMLElement>('#problem-empty')!;
-    const select = form.querySelector('select')!;
-
-    const params = new URLSearchParams(location.search);
-    const mode = params.get('mode') ?? '';
-    const repo = params.get('repo') ?? '';
-    const radio = form.querySelector<HTMLInputElement>(`input[name="mode"][value="${CSS.escape(mode)}"]`);
-    if (radio) radio.checked = true;
-    if ([...select.options].some((o) => o.value === repo)) select.value = repo;
-
-    const apply = () => {
-      const data = new FormData(form);
-      const m = String(data.get('mode') ?? '');
-      const r = String(data.get('repo') ?? '');
-      let shown = 0;
-      for (const row of rows) {
-        const ok = (!m || row.dataset.mode === m) && (!r || row.dataset.repo === r);
-        row.hidden = !ok;
-        if (ok) shown++;
-      }
-      countEl.textContent = String(shown);
-      emptyEl.hidden = shown > 0;
-
-      const q = new URLSearchParams();
-      if (m) q.set('mode', m);
-      if (r) q.set('repo', r);
-      const search = q.toString();
-      history.replaceState(null, '', search ? `?${search}` : location.pathname);
-    };
-
-    form.addEventListener('change', apply);
-    form.addEventListener('submit', (e) => e.preventDefault());
-    form.hidden = false;
-    apply();
-  }
-</script>
-
-<style>
-  .filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 24px;
-    margin: 0 0 12px;
-  }
-  .filters[hidden] {
-    display: none;
-  }
-  .filter-mode {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 14px;
-    border: 0;
-    margin: 0;
-    padding: 0;
-  }
-  .filter-mode legend {
-    float: left;
-    margin-right: 10px;
-    padding: 0;
-    font-weight: 600;
-  }
-  .filter-repo {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .filter-repo span {
-    font-weight: 600;
-  }
-  .filter-repo select {
-    font: inherit;
-    padding: 2px 6px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: var(--bg);
-    color: var(--fg);
-    max-width: 100%;
-  }
-  .filter-count {
-    margin: 0 0 0 auto;
-    font-size: 0.875rem;
-  }
-
-  .problem-table {
-    width: 100%;
-    border-collapse: collapse;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    font-size: 0.9375rem;
-  }
-  .problem-table th,
-  .problem-table td {
-    padding: 8px 12px;
-    text-align: left;
-    border-bottom: 1px solid var(--border);
-    vertical-align: middle;
-  }
-  .problem-table thead th {
-    background: var(--surface);
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--muted);
-    white-space: nowrap;
-  }
-  .problem-table tbody tr:last-child td {
-    border-bottom: 0;
-  }
-  .problem-table tbody tr:hover {
-    background: var(--surface);
-  }
-  .col-id a {
-    font-family: var(--font-mono);
-    font-weight: 600;
-    margin-right: 6px;
-  }
-  .col-size,
-  .col-date {
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-  }
-  .col-size .add {
-    color: #1a7f37;
-  }
-  .col-size .del {
-    color: #cf222e;
-  }
-  .badge.mode.spec {
-    color: var(--answer-border);
-    border-color: var(--answer-border);
-  }
-  @media (prefers-color-scheme: dark) {
-    .col-size .add {
-      color: #3fb950;
-    }
-    .col-size .del {
-      color: #f85149;
-    }
-  }
-  .empty {
-    margin-top: 12px;
-  }
-
-  /* スマホ幅では、1問を2段（ID・モード / リポジトリ・規模・追加日）にする */
-  @media (max-width: 640px) {
-    .problem-table thead {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-    }
-    .problem-table tbody tr {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 2px 12px;
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--border);
-    }
-    .problem-table tbody tr[hidden] {
-      display: none;
-    }
-    .problem-table tbody tr:last-child {
-      border-bottom: 0;
-    }
-    .problem-table td {
-      padding: 0;
-      border: 0;
-    }
-    .col-id {
-      grid-column: 1;
-    }
-    .col-mode {
-      grid-column: 2;
-      text-align: right;
-    }
-    .col-repo,
-    .col-size,
-    .col-date {
-      font-size: 0.8125rem;
-      color: var(--muted);
-    }
-    .col-repo {
-      grid-column: 1 / -1;
-    }
-    .col-size {
-      grid-column: 1;
-    }
-    .col-date {
-      grid-column: 2;
-      text-align: right;
-    }
-    .filter-count {
-      margin-left: 0;
-    }
-  }
-</style>
+<script src="../scripts/problem-filters.ts"></script>
