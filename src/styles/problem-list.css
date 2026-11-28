@@ -1,0 +1,159 @@
+/* 問題一覧（トップページ）。index.astro から読み込む */
+.problem-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  margin: 0 0 12px;
+}
+.problem-filters[hidden] {
+  display: none;
+}
+.problem-filters .filter-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.problem-filters .filter-mode legend {
+  float: left;
+  margin-right: 10px;
+  padding: 0;
+  font-weight: 600;
+}
+.problem-filters .filter-repo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.problem-filters .filter-repo span {
+  font-weight: 600;
+}
+.problem-filters .filter-repo select {
+  font: inherit;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  max-width: 100%;
+}
+.problem-filters .filter-count {
+  margin: 0 0 0 auto;
+  font-size: 0.875rem;
+}
+
+.problem-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.9375rem;
+}
+.problem-table th,
+.problem-table td {
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.problem-table thead th {
+  background: var(--surface);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.problem-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.problem-table tbody tr:hover {
+  background: var(--surface);
+}
+.problem-table .col-id a {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  margin-right: 6px;
+}
+.problem-table .col-size,
+.problem-table .col-date {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.problem-table .col-size .add {
+  color: #1a7f37;
+}
+.problem-table .col-size .del {
+  color: #cf222e;
+}
+.problem-table .badge.mode.spec {
+  color: var(--answer-border);
+  border-color: var(--answer-border);
+}
+@media (prefers-color-scheme: dark) {
+  .problem-table .col-size .add {
+    color: #3fb950;
+  }
+  .problem-table .col-size .del {
+    color: #f85149;
+  }
+}
+.problem-empty {
+  margin-top: 12px;
+}
+
+/* スマホ幅では、1問を2段（ID・モード / リポジトリ・規模・追加日）にする */
+@media (max-width: 640px) {
+  .problem-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .problem-table tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 12px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .problem-table tbody tr[hidden] {
+    display: none;
+  }
+  .problem-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .problem-table td {
+    padding: 0;
+    border: 0;
+  }
+  .problem-table .col-id {
+    grid-column: 1;
+  }
+  .problem-table .col-mode {
+    grid-column: 2;
+    text-align: right;
+  }
+  .problem-table .col-repo,
+  .problem-table .col-size,
+  .problem-table .col-date {
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+  .problem-table .col-repo {
+    grid-column: 1 / -1;
+  }
+  .problem-table .col-size {
+    grid-column: 1;
+  }
+  .problem-table .col-date {
+    grid-column: 2;
+    text-align: right;
+  }
+  .problem-filters .filter-count {
+    margin-left: 0;
+  }
+}

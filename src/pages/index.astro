@@ -1,29 +1,85 @@
 ---
 import Base from '../layouts/Base.astro';
-import { getProblems } from '../lib/problems';
+import { getProblemRows, MODES, MODE_LABELS, type ProblemRow } from '../lib/problem-list';
 import { url } from '../lib/url';
+import '../styles/problem-list.css';
 
-const problems = await getProblems();
-const fmt = (d: Date) => d.toISOString().slice(0, 10);
+const rows = await getProblemRows();
+const count = (pred: (r: ProblemRow) => boolean) => rows.filter(pred).length;
+const repos = [...new Set(rows.map((r) => r.repo))].sort((a, b) => a.localeCompare(b));
 ---
 
 <Base title="問題">
   <h1>問題</h1>
   {
-    problems.length === 0 ? (
+    rows.length === 0 ? (
       <p class="muted">まだ問題がありません。scripts/fetch-problem.mjs で作ります。</p>
     ) : (
-      <ul class="card-list">
-        {problems.map((p) => (
-          <li>
-            <a href={url(`/problems/${p.id}/`)}>{p.id}</a>{' '}
-            <span class="badge">{p.data.mode === 'spec' ? '仕様照合' : '通常'}</span>{' '}
-            <span class="muted">
-              {p.data.source.repo} ・ {fmt(p.data.created)}
-            </span>
-          </li>
-        ))}
-      </ul>
+      <>
+        {/* 絞り込みは JS があるときだけ出す（ないときは全件をそのまま見せる） */}
+        <form class="problem-filters" id="problem-filters" hidden>
+          <fieldset class="filter-mode">
+            <legend>モード</legend>
+            <label>
+              <input type="radio" name="mode" value="" checked /> すべて（{rows.length}）
+            </label>
+            {MODES.map((m) => (
+              <label>
+                <input type="radio" name="mode" value={m} /> {MODE_LABELS[m]}（{count((r) => r.mode === m)}）
+              </label>
+            ))}
+          </fieldset>
+          <label class="filter-repo">
+            <span>リポジトリ</span>
+            <select name="repo">
+              <option value="">すべて（{rows.length}）</option>
+              {repos.map((repo) => (
+                <option value={repo}>
+                  {repo}（{count((r) => r.repo === repo)}）
+                </option>
+              ))}
+            </select>
+          </label>
+          <p class="filter-count muted" aria-live="polite">
+            <span id="problem-count">{rows.length}</span>問 / 全{rows.length}問
+          </p>
+        </form>
+
+        <table class="problem-table">
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">モード</th>
+              <th scope="col">リポジトリ</th>
+              <th scope="col">規模</th>
+              <th scope="col">追加日</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr data-mode={r.mode} data-repo={r.repo}>
+                <td class="col-id">
+                  <a href={url(`/problems/${r.id}/`)}>{r.id}</a>
+                  {!r.hasAnswer && <span class="badge warn">答えなし</span>}
+                </td>
+                <td class="col-mode">
+                  <span class:list={['badge', 'mode', r.mode]}>{MODE_LABELS[r.mode]}</span>
+                </td>
+                <td class="col-repo">{r.repo}</td>
+                <td class="col-size">
+                  {r.fileCount}ファイル <span class="add">+{r.add}</span> <span class="del">−{r.del}</span>
+                </td>
+                <td class="col-date muted">{r.created}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p class="muted problem-empty" id="problem-empty" hidden>
+          条件に合う問題がありません。
+        </p>
+      </>
     )
   }
 </Base>
+
+<script src="../scripts/problem-filters.ts"></script>
