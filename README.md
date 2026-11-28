@@ -96,7 +96,11 @@ npm run check-answer -- answers/vite-0001.json --links   # --links でリンク�
    - Require a pull request before merging
    - Require status checks to pass：`test` と `guard`（CI が一度動いたあとで候補に出る）
    - Bypass list：`Repository admin` と `Deploy keys` だけ。`Claude` アプリは入れない
-4. **PR の作成の許可**：Settings → Actions → General → Workflow permissions の「Allow GitHub Actions to create and approve pull requests」にチェックを入れる（練習用の PR を作るため）
+4. **練習用の PR のマージ禁止**（New branch ruleset をもう1つ）
+   - 対象：「Include by pattern」で `drill-base/**`
+   - Bypass list：空
+   - Restrict updates：有効（Restrict creations と Restrict deletions は無効）
+5. **PR の作成の許可**：Settings → Actions → General → Workflow permissions の「Allow GitHub Actions to create and approve pull requests」にチェックを入れる（練習用の PR を作るため）
 
 ワークフローは `main` に入るまで Actions タブに出ない（手動実行のワークフローは既定のブランチにあるものだけが動く）。
 
