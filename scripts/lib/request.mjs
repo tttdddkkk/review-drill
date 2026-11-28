@@ -65,7 +65,7 @@ export function resolveRequest(inputs, { config, problems, perspectives }) {
     repo: autoRepo ? config.repos[(start + i) % config.repos.length] : firstRepo,
     mode: alternate && i % 2 === 1 ? other[firstMode] : firstMode,
   }));
-  // 仕様照合モードの問題が割り当てのリポジトリで作れなかったときに試す、ほかのリポジトリ（入力で指定したときは移らない）
+  // 問題が割り当てのリポジトリで作れなかったときに試す、ほかのリポジトリ（入力で指定したときは移らない）
   const fallback_repos = autoRepo ? [...config.repos] : [];
   return { problems: slots, fallback_repos, preferred_perspectives: preferred, count };
 }
