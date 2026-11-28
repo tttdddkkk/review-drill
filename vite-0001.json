@@ -1,0 +1,14 @@
+{
+  "id": "vite-0001",
+  "items": [
+    {
+      "file": "packages/vite/package.json",
+      "line": 106,
+      "side": "RIGHT",
+      "spec_ref": null,
+      "perspective": "workaround-removal",
+      "note": "すでに新しい版の同等ライブラリを使っているので、この依存の追加は不要。",
+      "docs": []
+    }
+  ]
+}
