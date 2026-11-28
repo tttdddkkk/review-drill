@@ -1,0 +1,41 @@
+{
+  "id": "react-spectrum-0002",
+  "items": [
+    {
+      "file": "packages/@react-stately/combobox/src/useComboBoxState.ts",
+      "line": 37,
+      "side": "RIGHT",
+      "spec_ref": null,
+      "perspective": "readability-general",
+      "note": "状態管理のフックの引数の型を、ARIA向けの型に変えている。状態の層はARIAやDOMのpropsを知らない設計なので、元の共通のprops型のままにするのが正しい。",
+      "docs": []
+    },
+    {
+      "file": "packages/@react-types/combobox/src/index.d.ts",
+      "line": 39,
+      "side": "RIGHT",
+      "spec_ref": null,
+      "perspective": "correctness-general",
+      "note": "新しいARIA向けのprops型が、フック側で定義されているほかの項目（各種ref）を含んでいない。型として不完全。",
+      "docs": []
+    },
+    {
+      "file": "packages/@react-aria/combobox/src/useComboBox.ts",
+      "line": 30,
+      "side": "RIGHT",
+      "spec_ref": null,
+      "perspective": "readability-general",
+      "note": "フックのファイルの中でprops型を定義し、別名への付け替えまでしている。型は型のパッケージに置けば、この付け替えは要らなくなる。",
+      "docs": []
+    },
+    {
+      "file": "packages/@react-types/combobox/src/index.d.ts",
+      "line": 49,
+      "side": "RIGHT",
+      "spec_ref": null,
+      "perspective": "correctness-general",
+      "note": "Spectrum向けの型から除外する項目が多すぎる。意図は、ARIA向けに移す項目をSpectrumの型にも含めることで、除外を増やすのは逆向き。",
+      "docs": []
+    }
+  ]
+}

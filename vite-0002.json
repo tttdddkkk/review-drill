@@ -1,0 +1,14 @@
+{
+  "id": "vite-0002",
+  "items": [
+    {
+      "file": "packages/vite/src/node/plugins/define.ts",
+      "line": 48,
+      "side": "RIGHT",
+      "spec_ref": null,
+      "perspective": "readability-general",
+      "note": "置換の優先順位を配列の逆順処理に頼っていて、ロジックが追いにくい。組み込みの置換とユーザー定義の並び順を先に整えれば、逆順にしなくて済む。",
+      "docs": []
+    }
+  ]
+}
