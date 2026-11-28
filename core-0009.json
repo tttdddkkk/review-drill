@@ -1,0 +1,14 @@
+{
+  "id": "core-0009",
+  "items": [
+    {
+      "file": "packages/runtime-core/src/renderer.ts",
+      "line": 2180,
+      "side": "RIGHT",
+      "spec_ref": 3,
+      "perspective": "spec-general",
+      "note": "修正の置き場所が原因に合っていない。最適化モードを無効にする条件を、パッチフラグがBAILのときに合わせるべきで、いまの直し方では div で包んだ場合の unmount の抜けを根本から塞げない。",
+      "docs": []
+    }
+  ]
+}

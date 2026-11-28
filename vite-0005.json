@@ -1,0 +1,23 @@
+{
+  "id": "vite-0005",
+  "items": [
+    {
+      "file": "docs/releases.md",
+      "line": 18,
+      "side": "RIGHT",
+      "spec_ref": null,
+      "perspective": "readability-general",
+      "note": "サポート対象のバージョンの説明が、どの範囲に修正が入るのかを正確に言い表していない。前のメジャーは最新のマイナーだけが対象であることを文に含めて、読み違いを防ぐべき。",
+      "docs": []
+    },
+    {
+      "file": "docs/releases.md",
+      "line": 27,
+      "side": "RIGHT",
+      "spec_ref": null,
+      "perspective": "readability-general",
+      "note": "「EOL」という語を同じメジャー内のマイナーに使うと、一般的な意味より強く響き、読み手に誤解を与える。「サポート対象外」などの表現に改めるべき。",
+      "docs": []
+    }
+  ]
+}

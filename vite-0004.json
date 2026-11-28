@@ -1,0 +1,23 @@
+{
+  "id": "vite-0004",
+  "items": [
+    {
+      "file": "test/test.js",
+      "line": 173,
+      "side": "RIGHT",
+      "spec_ref": null,
+      "perspective": "correctness-general",
+      "note": "テストの期待値を変えて、依存の変更が境界まで伝わったときに自己受け入れコールバックが呼ばれる挙動を崩している。この挙動は意図されたものなので、期待値を変えるべきではない。",
+      "docs": []
+    },
+    {
+      "file": "src/client/client.ts",
+      "line": 171,
+      "side": "RIGHT",
+      "spec_ref": null,
+      "perspective": "correctness-general",
+      "note": "HMRの境界を判定するチェックを外していて、意図された動作が変わってしまう。リファクタとは無関係な変更でもあるので、元に戻すべき。",
+      "docs": []
+    }
+  ]
+}
