@@ -42,7 +42,7 @@ GITHUB_TOKEN=$(gh auth token) npm run dev
 
 ```sh
 npm run fetch-problem -- https://github.com/vitejs/vite/pull/12345            # 通常モード
-npm run fetch-problem -- https://github.com/vitejs/vite/pull/12345 --mode spec  # 仕様照合モード
+npm run fetch-problem -- https://github.com/vitejs/vite/pull/12345 --mode spec  # 仕様照合モード（手で作るときだけ。ワークフローは通常モードだけ）
 ```
 
 1. 最初のレビュー（作者・bot以外）より前の最後のコミットを `head_sha` にし、base との分岐点を `base_sha` にする。force-push で履歴が消えているPRは止める
@@ -72,7 +72,6 @@ npm run check-answer -- answers/vite-0001.json --links   # --links でリンク�
 | 入力 | auto のとき |
 | --- | --- |
 | repo | 1問ごとに `config.yml` の `repos` を順番に回す（今までの問題が少ないリポジトリから） |
-| mode | 1問ごとに通常と仕様照合を交互にする（今までの問題が少ないほうから） |
 | perspective | 観点図鑑で具体例が多い観点を優先する |
 | count | `config.yml` の `count` |
 
@@ -81,7 +80,9 @@ npm run check-answer -- answers/vite-0001.json --links   # --links でリンク�
 1. **generate**：Claude が候補を選び、答えを作る。渡すのは読み取り専用の `GITHUB_TOKEN` だけで、Claude が使えるのはファイルの読み書きと3つのスクリプト（`search-candidates` / `fetch-problem` / `check-answer`）だけ。指示文は `.github/prompts/make-problem.md`
 2. **publish**：Claude を使わずに検証し（`scripts/check-publish.mjs`）、問題を `main`、答えを `answers` ブランチへデプロイキーで push する。変更が新しい問題と答えの追加だけでなければ push しない。続けて練習用の PR を作る（下の「GitHub の PR での練習」）。手順は `.github/workflows/publish-problems.yml` にあり、オリジナルのお題のワークフローと共通
 
-仕様照合モードは、Issue と実装のずれを指摘したレビューがある PR だけをお題にする。仕様は、レビューコメントを読む前に Issue の本文だけから書く。こうした PR は少ないので、仕様照合モードのお題は主に下の「オリジナルのお題」で作る。
+OSS のお題は通常モードだけで作る。OSS のレビューには仕様とのずれの指摘がほとんどないため、仕様照合モードのお題は下の「オリジナルのお題」で作る。
+
+Claude のやりとりが上限を超えると、作業のステップは失敗扱いになるが、それまでにできたお題は次へ渡して公開する（公開の前に `check-publish` が確かめる）。
 
 ### 初期設定
 
@@ -108,7 +109,7 @@ npm run check-answer -- answers/vite-0001.json --links   # --links でリンク�
 
 ## オリジナルのお題（手動実行）
 
-`.github/workflows/make-original.yml`。Claude が題材のコードを書き、問題を仕込み、答えを書く。仕様照合モードのお題の主な作り方（短い仕様書と、それを読み違えたり、一部を抜かしたり、余計なことを足したりした実装の組）。
+`.github/workflows/make-original.yml`。Claude が題材のコードを書き、問題を仕込み、答えを書く。仕様照合モードのお題は、これで作る（短い仕様書と、それを読み違えたり、一部を抜かしたり、余計なことを足したりした実装の組）。
 
 | 入力 | auto のとき |
 | --- | --- |

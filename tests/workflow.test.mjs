@@ -11,35 +11,22 @@ const perspectives = [
 ];
 const p = (id, repo, mode, created) => ({ id, source: { repo }, mode, created: new Date(created) });
 
-test('初期値：リポジトリは順番に回し、モードは交互、観点は具体例が多い順', () => {
+test('初期値：リポジトリは1問ごとに回し、少ないリポジトリから始める。OSSは通常モードだけ', () => {
   const none = resolveRequest({}, { config, problems: [], perspectives });
   assert.deepEqual(none, { problems: [{ repo: 'vitejs/vite', mode: 'normal' }], fallback_repos: config.repos, preferred_perspectives: ['b', 'a'], count: 1 });
   const problems = [p('vite-0001', 'vitejs/vite', 'normal', '2026-11-01'), p('core-0001', 'vuejs/core', 'spec', '2026-11-02')];
-  const next = resolveRequest({ repo: 'auto', mode: 'auto', perspective: 'auto', count: 'auto' }, { config, problems, perspectives });
-  assert.deepEqual(next.problems, [{ repo: 'adobe/react-spectrum', mode: 'normal' }]);
-  const wrap = resolveRequest({}, { config, problems: [...problems, p('rs-0001', 'adobe/react-spectrum', 'normal', '2026-11-03')], perspectives });
-  assert.deepEqual(wrap.problems, [{ repo: 'vitejs/vite', mode: 'spec' }]);
+  assert.deepEqual(resolveRequest({ repo: 'auto', perspective: 'auto', count: 'auto' }, { config, problems, perspectives }).problems, [{ repo: 'adobe/react-spectrum', mode: 'normal' }]);
   // 同じ日に作った問題が多くても、少ないリポジトリを選ぶ
   const sameDay = [p('vite-0001', 'vitejs/vite', 'normal', '2026-11-28'), p('core-0001', 'vuejs/core', 'spec', '2026-11-28'), p('core-0002', 'vuejs/core', 'spec', '2026-11-28')];
   assert.equal(resolveRequest({}, { config, problems: sameDay, perspectives }).problems[0].repo, 'adobe/react-spectrum');
-});
-
-test('リポジトリとモードは1問ごとに回し、少ないほうから始める', () => {
   const many = [1, 2, 3].map((i) => p(`core-000${i}`, 'vuejs/core', 'spec', '2026-11-02')).concat(p('vite-0001', 'vitejs/vite', 'normal', '2026-11-01'));
-  assert.deepEqual(resolveRequest({ count: '5' }, { config, problems: many, perspectives }).problems, [
-    { repo: 'adobe/react-spectrum', mode: 'normal' },
-    { repo: 'vitejs/vite', mode: 'spec' },
-    { repo: 'vuejs/core', mode: 'normal' },
-    { repo: 'adobe/react-spectrum', mode: 'spec' },
-    { repo: 'vitejs/vite', mode: 'normal' },
-  ]);
-  const fewSpec = [p('a-0001', 'vitejs/vite', 'normal', '2026-11-01'), p('a-0002', 'vitejs/vite', 'normal', '2026-11-01')];
-  assert.deepEqual(resolveRequest({ count: '3' }, { config, problems: fewSpec, perspectives }).problems.map((x) => x.mode), ['spec', 'normal', 'spec']);
+  assert.deepEqual(resolveRequest({ count: '4' }, { config, problems: many, perspectives }).problems.map((x) => x.repo), ['adobe/react-spectrum', 'vitejs/vite', 'vuejs/core', 'adobe/react-spectrum']);
+  assert.ok(resolveRequest({ count: '4' }, { config, problems: many, perspectives }).problems.every((x) => x.mode === 'normal'));
 });
 
 test('入力があればそれを使い、不正なら止める', () => {
-  const r = resolveRequest({ repo: 'owner/x', mode: 'spec', perspective: 'c', count: '3' }, { config, problems: [], perspectives });
-  assert.deepEqual(r, { problems: Array(3).fill({ repo: 'owner/x', mode: 'spec' }), fallback_repos: [], preferred_perspectives: ['c'], count: 3 });
+  const r = resolveRequest({ repo: 'owner/x', perspective: 'c', count: '3' }, { config, problems: [], perspectives });
+  assert.deepEqual(r, { problems: Array(3).fill({ repo: 'owner/x', mode: 'normal' }), fallback_repos: [], preferred_perspectives: ['c'], count: 3 });
   assert.throws(() => resolveRequest({ repo: 'nope' }, { config, problems: [], perspectives }));
   assert.throws(() => resolveRequest({ perspective: 'zzz' }, { config, problems: [], perspectives }));
   assert.throws(() => resolveRequest({ count: '9' }, { config, problems: [], perspectives }));

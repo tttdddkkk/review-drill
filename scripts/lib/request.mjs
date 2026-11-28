@@ -6,7 +6,7 @@ const REPO = /^[\w.-]+\/[\w.-]+$/;
 const MAX_COUNT = 5;
 
 /**
- * @param {{ repo?: string, mode?: string, perspective?: string, count?: string }} inputs 空か auto なら初期値
+ * @param {{ repo?: string, perspective?: string, count?: string }} inputs 空か auto なら初期値
  * @param {{ config: { repos: string[], count: number }, problems: { source: { repo: string }, mode: string, created: Date|string, id: string }[], perspectives: { slug: string, examples: unknown[] }[] }} ctx
  */
 export function resolveRequest(inputs, { config, problems, perspectives }) {
@@ -24,18 +24,7 @@ export function resolveRequest(inputs, { config, problems, perspectives }) {
     if (!REPO.test(firstRepo)) throw new Error(`repo は owner/repo で書きます: ${firstRepo}`);
   }
 
-  // モード：1問ごとに通常モードと仕様照合モードを交互にする。
-  // 最初は、今までの問題が少ないほうのモードから（同じなら通常モード）
-  let firstMode;
-  let alternate = false;
-  if (isAuto(inputs.mode)) {
-    const n = (m) => problems.filter((p) => p.mode === m).length;
-    firstMode = n('spec') < n('normal') ? 'spec' : 'normal';
-    alternate = true;
-  } else {
-    firstMode = val(inputs.mode);
-    if (!['normal', 'spec'].includes(firstMode)) throw new Error(`mode は normal か spec です: ${firstMode}`);
-  }
+  // モード：OSSのお題は通常モードだけ（仕様照合モードはオリジナルのお題で作る：SPEC 7）
 
   // 観点：具体例が多い（よく見落とす）観点を優先する
   let preferred;
@@ -59,11 +48,10 @@ export function resolveRequest(inputs, { config, problems, perspectives }) {
     }
   }
 
-  const other = { normal: 'spec', spec: 'normal' };
   const start = config.repos.indexOf(firstRepo);
   const slots = Array.from({ length: count }, (_, i) => ({
     repo: autoRepo ? config.repos[(start + i) % config.repos.length] : firstRepo,
-    mode: alternate && i % 2 === 1 ? other[firstMode] : firstMode,
+    mode: 'normal',
   }));
   // 問題が割り当てのリポジトリで作れなかったときに試す、ほかのリポジトリ（入力で指定したときは移らない）
   const fallback_repos = autoRepo ? [...config.repos] : [];
