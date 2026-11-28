@@ -29,9 +29,10 @@ export async function readAnswer(id, file = answerFile(id)) {
 /**
  * 答えが問題と差分に合っているかを調べ、問題点の一覧を返す（空なら合格）。
  * @param {import('astro/zod').infer<typeof answerSchema>} answer
- * @param {{ id: string, mode: string, files: ReturnType<typeof import('./diff.mjs').parseDiff>, perspectiveSlugs: string[], specCount: number }} ctx
+ * @param {{ id: string, mode: string, files: ReturnType<typeof import('./diff.mjs').parseDiff>, perspectiveSlugs: string[], specCount: number, categories?: Record<string, string> }} ctx
+ *   categories は観点の slug → カテゴリ。渡すと、仕様照合モードの条件（SPEC 5「答え」の spec_ref）も確かめる
  */
-export function checkAnswer(answer, { id, mode, files, perspectiveSlugs, specCount }) {
+export function checkAnswer(answer, { id, mode, files, perspectiveSlugs, specCount, categories }) {
   const errors = [];
   if (answer.id !== id) errors.push(`id が問題と違います（${answer.id} / ${id}）`);
   answer.items.forEach((item, i) => {
@@ -53,8 +54,16 @@ export function checkAnswer(answer, { id, mode, files, perspectiveSlugs, specCou
         errors.push(`${at}: spec_ref ${item.spec_ref} に当たる仕様の文がありません（全${specCount}文）`);
       }
     }
+    // 仕様の文に結び付けてよいのは、仕様とのずれの指摘（「仕様との整合」のカテゴリの観点）だけ
+    if (categories && item.spec_ref !== null && categories[item.perspective] !== 'spec') {
+      errors.push(`${at}: spec_ref は「仕様との整合」の観点の指摘にだけ付けます（観点 ${item.perspective}）`);
+    }
     const mentions = findMentions(item.note);
     if (mentions.length) errors.push(`${at}: note にメンションがあります（${mentions.join(', ')}）`);
   });
+  // 仕様照合モードのお題は、仕様とのずれの指摘が1件以上あるものに限る
+  if (categories && mode === 'spec' && !answer.items.some((i) => i.spec_ref !== null && categories[i.perspective] === 'spec')) {
+    errors.push('仕様照合モードなのに、仕様の文に結び付いた「仕様との整合」の観点の指摘がありません');
+  }
   return errors;
 }

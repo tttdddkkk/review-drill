@@ -80,3 +80,16 @@ export function hasLine(files, file, side, line) {
   if (!f) return false;
   return f.hunks.some((h) => h.rows.some((r) => rowSide(r) === side && rowLine(r) === line));
 }
+
+/** オリジナルのお題の差分のファイル */
+export const originalDiffFile = (id) => path.join(paths.problems, `${id}.diff`);
+
+/**
+ * お題の差分（unified diff の文字列）。OSS のお題は GitHub API（とキャッシュ）から、オリジナルのお題はリポジトリのファイルから読む
+ * @param {{ id: string, source: { kind?: string, repo?: string, base_sha?: string, head_sha?: string } }} problem
+ */
+export async function loadProblemDiff(problem) {
+  if (problem.source.kind === 'original') return fs.readFile(originalDiffFile(problem.id), 'utf8');
+  const { repo, base_sha, head_sha } = problem.source;
+  return loadDiff({ repo, base: base_sha, head: head_sha });
+}

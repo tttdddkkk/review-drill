@@ -5,7 +5,7 @@ import { parse as parseYaml } from 'yaml';
 import { problemSchema, perspectiveSchema } from '../../src/lib/schema.mjs';
 import { paths } from '../../src/lib/paths.mjs';
 import { readAnswer, checkAnswer } from '../../src/lib/answers.mjs';
-import { loadDiff, parseDiff } from '../../src/lib/diff.mjs';
+import { loadProblemDiff, parseDiff } from '../../src/lib/diff.mjs';
 import { splitSpec } from '../../src/lib/spec.mjs';
 import { findMentions } from '../../src/lib/mentions.mjs';
 import { checkLink } from './links.mjs';
@@ -41,11 +41,11 @@ export async function validateAnswerFile(answerPath, { links = false, requirePer
   const problem = parsed.data;
   const perspectives = await readPerspectives();
   const slugs = perspectives.map((p) => p.slug);
-  const { repo, base_sha, head_sha } = problem.source;
-  const files = parseDiff(await loadDiff({ repo, base: base_sha, head: head_sha }));
+  const files = parseDiff(await loadProblemDiff(problem));
   const specCount = problem.mode === 'spec' ? splitSpec(md.body).length : 0;
 
-  const errors = checkAnswer(answer, { id: problem.id, mode: problem.mode, files, perspectiveSlugs: slugs, specCount });
+  const categories = Object.fromEntries(perspectives.map((p) => [p.slug, p.category]));
+  const errors = checkAnswer(answer, { id: problem.id, mode: problem.mode, files, perspectiveSlugs: slugs, specCount, categories });
   for (const slug of problem.perspectives) {
     if (!slugs.includes(slug)) errors.push(`${problemPath}: perspectives の ${slug} が観点図鑑にありません`);
   }

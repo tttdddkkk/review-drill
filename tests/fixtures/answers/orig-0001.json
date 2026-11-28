@@ -1,0 +1,7 @@
+{
+  "id": "orig-0001",
+  "items": [
+    { "file": "src/todo.ts", "line": 8, "spec_ref": 4, "perspective": "spec-ambiguity", "note": "「長すぎる」の基準が仕様にないのに、50文字と決めている（仕様側の曖昧さ）" },
+    { "file": null, "line": null, "spec_ref": 3, "perspective": "spec-ambiguity", "note": "空のタイトルを追加しない要件が実装されていない（抜け）" }
+  ]
+}

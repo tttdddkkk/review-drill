@@ -1,8 +1,7 @@
 # お題を作る（SPEC 7。手動実行）
 #
 # generate: Claude が候補を選び、答えを作る。GitHub への書き込み権限は持たせない
-# publish:  決まった手順で検証し、問題を main、答えを answers ブランチへデプロイキーで push する。
-#           続けて練習用のブランチとPRを作る（SPEC 6「GitHub の PR での練習」）
+# publish:  決まった手順で検証して push し、練習用のPRを作る（publish-problems.yml）
 #
 # 必要なシークレット
 #   CLAUDE_CODE_OAUTH_TOKEN  claude setup-token で発行したトークン
@@ -27,7 +26,7 @@ on:
         description: '作る問題の数（1〜5）。auto なら config.yml の count'
         default: auto
 
-# 同時に動かすと、問題のIDがぶつかる
+# 同時に動かすと、問題のIDや main への push がぶつかる（オリジナルのお題のワークフローとも共通）
 concurrency:
   group: make-problem
   cancel-in-progress: false
@@ -110,92 +109,11 @@ jobs:
 
   publish:
     needs: generate
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
     permissions:
       contents: read
-      # 練習用のPRを作る
       pull-requests: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: main
-          ssh-key: ${{ secrets.DRILL_DEPLOY_KEY }}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-      - run: npm ci
-
-      - name: answers ブランチを置く
-        run: |
-          if git ls-remote --exit-code --heads origin answers >/dev/null; then
-            git fetch --depth=1 origin answers
-            git worktree add answers FETCH_HEAD
-            git -C answers switch -c answers
-          else
-            git worktree add --orphan -b answers answers
-          fi
-
-      - name: できたお題を受け取る
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: problems
-          path: ${{ runner.temp }}/incoming
-
-      # 新しいファイルだけを置く。既存のファイルを上書きしない。
-      # 答えのない問題ファイル（Claude が答えを作れなかった候補）は置かずに捨てる
-      - name: お題を置く
-        working-directory: ${{ github.workspace }}
-        env:
-          IN: ${{ runner.temp }}/incoming
-        run: |
-          shopt -s nullglob
-          for f in "$IN"/src/content/problems/*.md; do
-            id="$(basename "$f" .md)"
-            dest="src/content/problems/$id.md"
-            [ -e "$dest" ] && continue
-            if [ -e "$IN/answers/$id.json" ]; then
-              cp "$f" "$dest"
-            else
-              echo "答えがないので捨てます: $id"
-            fi
-          done
-          for f in "$IN"/answers/*.json; do
-            dest="answers/$(basename "$f")"
-            [ -e "$dest" ] || cp "$f" "$dest"
-          done
-          mkdir -p .cache
-          if [ -d "$IN/.cache/diffs" ]; then cp -r "$IN/.cache/diffs" .cache/; fi
-
-      - name: 検証する（範囲・形式・差分の行・リンク）
-        id: check
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          ids=$(node scripts/check-publish.mjs --links)
-          echo "ids=$(echo $ids)" >> "$GITHUB_OUTPUT"
-
-      # コミットメッセージには問題のIDだけを書く（元のPRのURLや owner/repo#123 を書かない：SPEC 8）
-      - name: push する
-        env:
-          IDS: ${{ steps.check.outputs.ids }}
-        run: |
-          git config --global user.name 'github-actions[bot]'
-          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git -C answers add -A
-          git -C answers commit -m "答えを追加: $IDS"
-          git -C answers push origin answers
-          git add src/content/problems
-          git commit -m "お題を追加: $IDS"
-          git push origin HEAD:main
-
-      # 失敗しても、お題（公開サイト）はもう公開されている。「練習用のPRを作る」ワークフローで作り直せる
-      - name: 練習用のPRを作る
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_TOKEN: ${{ github.token }}
-          IDS: ${{ steps.check.outputs.ids }}
-        run: |
-          read -ra ids <<< "$IDS"
-          node scripts/create-drill-pr.mjs "${ids[@]}"
+    uses: ./.github/workflows/publish-problems.yml
+    with:
+      artifact: problems
+    secrets:
+      DRILL_DEPLOY_KEY: ${{ secrets.DRILL_DEPLOY_KEY }}

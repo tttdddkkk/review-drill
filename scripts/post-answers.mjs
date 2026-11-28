@@ -12,7 +12,7 @@
 import path from 'node:path';
 import { paths } from '../src/lib/paths.mjs';
 import { problemSchema } from '../src/lib/schema.mjs';
-import { loadDiff, parseDiff } from '../src/lib/diff.mjs';
+import { loadProblemDiff, parseDiff } from '../src/lib/diff.mjs';
 import { readAnswer } from '../src/lib/answers.mjs';
 import { sortPerspectives } from '../src/lib/site.mjs';
 import { readMd, readPerspectives } from './lib/validate.mjs';
@@ -53,8 +53,7 @@ async function main() {
       return { ...item, perspectiveTitle: p.title, lookAt: p.look_at };
     }),
   };
-  const { repo, base_sha, head_sha } = problem.source;
-  const { base, head } = drillPaths(parseDiff(await loadDiff({ repo, base: base_sha, head: head_sha })));
+  const { base, head } = drillPaths(parseDiff(await loadProblemDiff(problem)));
 
   const { inline, summary } = answerComments(view, {
     mode: problem.mode,

@@ -5,3 +5,8 @@ repos:            # 手動実行の対象。フロントエンドのリポジト
   - radix-ui/primitives
 count: 1          # 1回の実行で作る問題数
 obsolescence_months: 12
+originals:        # オリジナルのお題（SPEC 7「オリジナルのお題」。初期案）
+  techs: [TypeScript, Vue 3, React, CSS]   # 題材の技術。順番に回す
+  max_files: 3            # 差分のファイル数の上限
+  max_changed_lines: 200  # 差分の変更行数の上限
+  max_issues: 3           # 1問に仕込む問題の数の上限

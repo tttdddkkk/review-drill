@@ -79,7 +79,9 @@ npm run check-answer -- answers/vite-0001.json --links   # --links でリンク�
 2つのジョブに分けている。
 
 1. **generate**：Claude が候補を選び、答えを作る。渡すのは読み取り専用の `GITHUB_TOKEN` だけで、Claude が使えるのはファイルの読み書きと3つのスクリプト（`search-candidates` / `fetch-problem` / `check-answer`）だけ。指示文は `.github/prompts/make-problem.md`
-2. **publish**：Claude を使わずに検証し（`scripts/check-publish.mjs`）、問題を `main`、答えを `answers` ブランチへデプロイキーで push する。変更が新しい問題と答えの追加だけでなければ push しない。続けて練習用の PR を作る（下の「GitHub の PR での練習」）
+2. **publish**：Claude を使わずに検証し（`scripts/check-publish.mjs`）、問題を `main`、答えを `answers` ブランチへデプロイキーで push する。変更が新しい問題と答えの追加だけでなければ push しない。続けて練習用の PR を作る（下の「GitHub の PR での練習」）。手順は `.github/workflows/publish-problems.yml` にあり、オリジナルのお題のワークフローと共通
+
+仕様照合モードは、Issue と実装のずれを指摘したレビューがある PR だけをお題にする。仕様は、レビューコメントを読む前に Issue の本文だけから書く。こうした PR は少ないので、仕様照合モードのお題は主に下の「オリジナルのお題」で作る。
 
 ### 初期設定
 
@@ -103,6 +105,26 @@ npm run check-answer -- answers/vite-0001.json --links   # --links でリンク�
 5. **PR の作成の許可**：Settings → Actions → General → Workflow permissions の「Allow GitHub Actions to create and approve pull requests」にチェックを入れる（練習用の PR を作るため）
 
 ワークフローは `main` に入るまで Actions タブに出ない（手動実行のワークフローは既定のブランチにあるものだけが動く）。
+
+## オリジナルのお題（手動実行）
+
+`.github/workflows/make-original.yml`。Claude が題材のコードを書き、問題を仕込み、答えを書く。仕様照合モードのお題の主な作り方（短い仕様書と、それを読み違えたり、一部を抜かしたり、余計なことを足したりした実装の組）。
+
+| 入力 | auto のとき |
+| --- | --- |
+| mode | 仕様照合モード（通常モードは指定したときだけ） |
+| tech | `config.yml` の `originals.techs` を、今までのお題が少ないものから順に回す |
+| perspective | 仕様照合モードは「仕様との整合」の観点、通常モードは具体例が多い観点 |
+| count | 1 |
+
+4つのジョブに分けている。答えを見ないよう、Claude Code のセッション（スキル）ではなくワークフローで作る。
+
+1. **generate**：Claude が題材を `.work/orig/<id>/base/` と `head/` に書き、`scripts/original.mjs finish` がファイル全体を含む差分を `src/content/problems/<id>.diff` に書く。指示文は `.github/prompts/make-original.md`
+2. **review**：別の Claude が、答えを渡されずに差分と仕様だけをレビューする（`.github/prompts/review-original.md`）
+3. **reconcile**：答えとレビューを突き合わせ、読み取れない指摘を外し、仕込んでいない本物の問題を足す（`.github/prompts/reconcile-original.md`）
+4. **publish**：お題を作るワークフローと同じ（`publish-problems.yml`）
+
+規模の上限（ファイル数、変更行数、仕込む問題の数）は `config.yml` の `originals` で決める。ID は `orig-0001` の形。お題を作るワークフローと同時には動かない（main への push がぶつかるため）。
 
 ## GitHub の PR での練習
 

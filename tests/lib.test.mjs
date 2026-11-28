@@ -88,3 +88,21 @@ test('リンクとアンカーの確認', async () => {
   assert.match(await checkLink('https://x.test/a#c', { fetchImpl: fake(200, '<a name="b">') }), /アンカー/);
   assert.equal(await checkLink('https://x.test/a', { fetchImpl: fake(404) }), 'HTTP 404');
 });
+
+test('仕様照合モードの規則：spec_ref は仕様との整合の指摘だけ、仕様とのずれの指摘が1件以上', () => {
+  const files2 = parseDiff(read('diffs/1111111111111111111111111111111111111111...3333333333333333333333333333333333333333.diff'));
+  const categories = { 'spec-general': 'spec', 'async-cleanup': 'async' };
+  const ctx = { id: 'demo-0002', mode: 'spec', files: files2, perspectiveSlugs: Object.keys(categories), specCount: 6, categories };
+  const ok = answerSchema.parse({ id: 'demo-0002', items: [
+    { file: 'src/search.ts', line: 3, spec_ref: 3, perspective: 'spec-general', note: 'x' },
+    { file: 'src/search.ts', line: 1, perspective: 'async-cleanup', note: 'y' },
+  ] });
+  assert.deepEqual(checkAnswer(ok, ctx), []);
+  const wrongRef = answerSchema.parse({ id: 'demo-0002', items: [
+    { file: 'src/search.ts', line: 3, spec_ref: 3, perspective: 'async-cleanup', note: 'x' },
+  ] });
+  const errors = checkAnswer(wrongRef, ctx);
+  assert.equal(errors.length, 2, errors.join('\n'));
+  // categories を渡さないとき（古い呼び出し）は、この規則を確かめない
+  assert.deepEqual(checkAnswer(wrongRef, { ...ctx, categories: undefined }), []);
+});

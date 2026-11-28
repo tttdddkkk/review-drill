@@ -28,13 +28,22 @@ const yearMonth = z
 export const problemSchema = z.object({
   id: slug,
   mode: z.enum(['normal', 'spec']),
-  source: z.object({
-    repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/, 'owner/repo で書く'),
-    pr: z.number().int().positive(),
-    url: z.url(),
-    base_sha: sha,
-    head_sha: sha,
-  }),
+  source: z.union([
+    // OSS のお題：元のPRの情報だけを持ち、差分はビルド時に GitHub API から取得する
+    z.object({
+      kind: z.literal('oss').default('oss'),
+      repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/, 'owner/repo で書く'),
+      pr: z.number().int().positive(),
+      url: z.url(),
+      base_sha: sha,
+      head_sha: sha,
+    }),
+    // オリジナルのお題：差分を src/content/problems/<id>.diff に置く（SPEC 5「オリジナルのお題」）
+    z.object({
+      kind: z.literal('original'),
+      tech: z.string().min(1),
+    }),
+  ]),
   perspectives: z.array(slug).default([]),
   created: z.coerce.date(),
 });
@@ -84,4 +93,16 @@ export const configSchema = z.object({
   repos: z.array(z.string().regex(/^[\w.-]+\/[\w.-]+$/)).min(1),
   count: z.number().int().positive(),
   obsolescence_months: z.number().int().positive(),
+  originals: z
+    .object({
+      techs: z.array(z.string().min(1)).min(1),
+      max_files: z.number().int().positive(),
+      max_changed_lines: z.number().int().positive(),
+      max_issues: z.number().int().positive(),
+    })
+    .default({ techs: ['TypeScript'], max_files: 3, max_changed_lines: 200, max_issues: 3 }),
 });
+
+export const isOriginal = (source) => source.kind === 'original';
+/** 一覧や問題ページに出す、お題の出どころ */
+export const sourceLabel = (source) => (isOriginal(source) ? `オリジナル（${source.tech}）` : source.repo);

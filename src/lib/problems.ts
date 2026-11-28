@@ -1,6 +1,6 @@
 // ページと答えのエンドポイントが共有する、ビルド時のデータ組み立て。
 import { getCollection, type CollectionEntry } from 'astro:content';
-import { loadDiff, parseDiff } from './diff.mjs';
+import { loadProblemDiff, parseDiff } from './diff.mjs';
 import { highlightFiles } from './highlight.mjs';
 import { splitSpec } from './spec.mjs';
 import { readAnswer, checkAnswer, answerFile } from './answers.mjs';
@@ -31,12 +31,12 @@ const diffCache = new Map<string, Promise<ReturnType<typeof parseDiff>>>();
 
 /** 差分を取得・解析・ハイライトする（1回のビルドの中では1度だけ） */
 export function getFiles(problem: Problem) {
-  const { repo, base_sha, head_sha } = problem.data.source;
-  const key = `${base_sha}...${head_sha}`;
+  const { source } = problem.data;
+  const key = source.kind === 'original' ? `original:${problem.id}` : `${source.base_sha}...${source.head_sha}`;
   if (!diffCache.has(key)) {
     diffCache.set(
       key,
-      loadDiff({ repo, base: base_sha, head: head_sha }).then((text) => highlightFiles(parseDiff(text))),
+      loadProblemDiff({ id: problem.id, source }).then((text) => highlightFiles(parseDiff(text))),
     );
   }
   return diffCache.get(key)!;
@@ -66,6 +66,7 @@ export async function getAnswer(problem: Problem) {
     mode: problem.data.mode,
     files,
     perspectiveSlugs: perspectives.map((p) => p.slug),
+    categories: Object.fromEntries(perspectives.map((p) => [p.slug, p.category])),
     specCount: getSpec(problem).length,
   });
   for (const slug of problem.data.perspectives) {

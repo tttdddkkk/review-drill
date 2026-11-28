@@ -3,6 +3,7 @@ import Base from '../../layouts/Base.astro';
 import Practice from '../../components/Practice.vue';
 import { getProblems, getFiles, getSpec, getPerspectives, getAnswer, type Problem } from '../../lib/problems';
 import { url } from '../../lib/url';
+import { sourceLabel } from '../../lib/schema.mjs';
 
 export async function getStaticPaths() {
   return (await getProblems()).map((problem) => ({ params: { id: problem.id }, props: { problem } }));
@@ -30,8 +31,16 @@ const { source } = problem.data;
     <span class="badge">{problem.data.mode === 'spec' ? '仕様照合モード' : '通常モード'}</span>
   </h1>
   <p class="muted">
-    {source.repo} ・ {source.base_sha.slice(0, 7)}...{source.head_sha.slice(0, 7)}
-    （元のPRは答え合わせのあとに表示します）
+    {
+      source.kind === 'original' ? (
+        <>{sourceLabel(source)}：Claude が問題を仕込んで書いたお題</>
+      ) : (
+        <>
+          {source.repo} ・ {source.base_sha.slice(0, 7)}...{source.head_sha.slice(0, 7)}
+          （元のPRは答え合わせのあとに表示します）
+        </>
+      )
+    }
   </p>
   <Practice
     client:load

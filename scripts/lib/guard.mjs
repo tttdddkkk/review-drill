@@ -7,6 +7,8 @@ export const BOT = {
 };
 
 const PROBLEM_FILE = /^src\/content\/problems\/([a-z0-9]+(?:-[a-z0-9]+)*)\.md$/;
+/** オリジナルのお題の差分（SPEC 5「オリジナルのお題」） */
+const DIFF_FILE = /^src\/content\/problems\/([a-z0-9]+(?:-[a-z0-9]+)*)\.diff$/;
 const ANSWER_FILE = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.json$/;
 
 /**
@@ -26,11 +28,15 @@ export function parsePorcelain(text) {
 export function checkPublishScope({ mainChanges, answerChanges }) {
   const errors = [];
   const ids = [];
+  const diffIds = [];
   for (const c of mainChanges) {
     const m = PROBLEM_FILE.exec(c.path);
-    if (c.status !== '??' || !m) errors.push(`main で問題ファイルの追加以外の変更があります: ${c.status} ${c.path}`);
-    else ids.push(m[1]);
+    const d = DIFF_FILE.exec(c.path);
+    if (c.status === '??' && m) ids.push(m[1]);
+    else if (c.status === '??' && d) diffIds.push(d[1]);
+    else errors.push(`main で問題ファイルの追加以外の変更があります: ${c.status} ${c.path}`);
   }
+  for (const id of diffIds) if (!ids.includes(id)) errors.push(`${id} の差分に対応する問題ファイルがありません`);
   const answerIds = [];
   for (const c of answerChanges) {
     const m = ANSWER_FILE.exec(c.path);
@@ -72,7 +78,7 @@ export function checkPushedCommits(commits, ownRepo) {
     if (refs.length) errors.push(`${at}: コミットメッセージに元のPR・Issueへの参照があります（${refs.join(', ')}）`);
     if (c.authorEmail === BOT.email) {
       for (const f of c.files) {
-        if (f.status !== 'A' || !PROBLEM_FILE.test(f.path)) {
+        if (f.status !== 'A' || !(PROBLEM_FILE.test(f.path) || DIFF_FILE.test(f.path))) {
           errors.push(`${at}: お題のワークフローが問題ファイルの追加以外の変更をしています: ${f.status} ${f.path}`);
         }
       }
