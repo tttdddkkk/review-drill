@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveRequest, filterCandidates } from '../scripts/lib/request.mjs';
+import { resolveRequest, filterCandidates, searchQuery } from '../scripts/lib/request.mjs';
 import { checkPublishScope, findSourceRefs, checkPushedCommits, parsePorcelain, BOT } from '../scripts/lib/guard.mjs';
 
 const config = { repos: ['vitejs/vite', 'vuejs/core', 'adobe/react-spectrum'], count: 1 };
@@ -13,7 +13,7 @@ const p = (id, repo, mode, created) => ({ id, source: { repo }, mode, created: n
 
 test('初期値：リポジトリは順番に回し、モードは交互、観点は具体例が多い順', () => {
   const none = resolveRequest({}, { config, problems: [], perspectives });
-  assert.deepEqual(none, { problems: [{ repo: 'vitejs/vite', mode: 'normal' }], preferred_perspectives: ['b', 'a'], count: 1 });
+  assert.deepEqual(none, { problems: [{ repo: 'vitejs/vite', mode: 'normal' }], fallback_repos: config.repos, preferred_perspectives: ['b', 'a'], count: 1 });
   const problems = [p('vite-0001', 'vitejs/vite', 'normal', '2026-11-01'), p('core-0001', 'vuejs/core', 'spec', '2026-11-02')];
   const next = resolveRequest({ repo: 'auto', mode: 'auto', perspective: 'auto', count: 'auto' }, { config, problems, perspectives });
   assert.deepEqual(next.problems, [{ repo: 'adobe/react-spectrum', mode: 'normal' }]);
@@ -39,7 +39,7 @@ test('リポジトリとモードは1問ごとに回し、少ないほうから�
 
 test('入力があればそれを使い、不正なら止める', () => {
   const r = resolveRequest({ repo: 'owner/x', mode: 'spec', perspective: 'c', count: '3' }, { config, problems: [], perspectives });
-  assert.deepEqual(r, { problems: Array(3).fill({ repo: 'owner/x', mode: 'spec' }), preferred_perspectives: ['c'], count: 3 });
+  assert.deepEqual(r, { problems: Array(3).fill({ repo: 'owner/x', mode: 'spec' }), fallback_repos: [], preferred_perspectives: ['c'], count: 3 });
   assert.throws(() => resolveRequest({ repo: 'nope' }, { config, problems: [], perspectives }));
   assert.throws(() => resolveRequest({ perspective: 'zzz' }, { config, problems: [], perspectives }));
   assert.throws(() => resolveRequest({ count: '9' }, { config, problems: [], perspectives }));
@@ -87,4 +87,9 @@ test('pushされたコミットを確かめる', () => {
   ];
   const errors = checkPushedCommits(commits, 'tttdddkkk/review-drill');
   assert.equal(errors.length, 2, errors.join('\n'));
+});
+
+test('検索の条件：仕様照合モードはコメント数の条件をゆるめ、Issue の紐付きを加える', () => {
+  assert.equal(searchQuery('a/b', 'normal'), 'repo:a/b is:pr is:merged review:changes_requested comments:>5');
+  assert.equal(searchQuery('a/b', 'spec'), 'repo:a/b is:pr is:merged review:changes_requested comments:>=3 linked:issue');
 });
