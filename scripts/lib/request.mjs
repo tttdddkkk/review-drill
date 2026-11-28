@@ -65,7 +65,19 @@ export function resolveRequest(inputs, { config, problems, perspectives }) {
     repo: autoRepo ? config.repos[(start + i) % config.repos.length] : firstRepo,
     mode: alternate && i % 2 === 1 ? other[firstMode] : firstMode,
   }));
-  return { problems: slots, preferred_perspectives: preferred, count };
+  // 仕様照合モードの問題が割り当てのリポジトリで作れなかったときに試す、ほかのリポジトリ（入力で指定したときは移らない）
+  const fallback_repos = autoRepo ? [...config.repos] : [];
+  return { problems: slots, fallback_repos, preferred_perspectives: preferred, count };
+}
+
+/**
+ * 候補を探す検索の条件（SPEC 7「手順」1）。
+ * 仕様照合モードは Issue の紐付きが加わって候補が少ないので、コメント数の条件をゆるめる
+ */
+export function searchQuery(repo, mode) {
+  return mode === 'spec'
+    ? `repo:${repo} is:pr is:merged review:changes_requested comments:>=3 linked:issue`
+    : `repo:${repo} is:pr is:merged review:changes_requested comments:>5`;
 }
 
 /** 候補のPRから、機械的に外せるものを外す（SPEC 7「手順」2。残りの選別は Claude が行う） */

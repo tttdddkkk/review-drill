@@ -9,7 +9,7 @@ import { promisify, parseArgs } from 'node:util';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { paths } from '../src/lib/paths.mjs';
-import { filterCandidates } from './lib/request.mjs';
+import { filterCandidates, searchQuery } from './lib/request.mjs';
 import { readMd } from './lib/validate.mjs';
 
 const run = promisify(execFile);
@@ -25,8 +25,7 @@ async function main() {
     console.error('使い方: node scripts/search-candidates.mjs <owner/repo> <normal|spec> [--page N]');
     process.exit(2);
   }
-  let q = `repo:${repo} is:pr is:merged review:changes_requested comments:>5`;
-  if (mode === 'spec') q += ' linked:issue';
+  const q = searchQuery(repo, mode);
   const found = await gh(['api', '-X', 'GET', 'search/issues', '-f', `q=${q}`, '-f', 'per_page=20', '-f', `page=${values.page}`]);
 
   const files = (await fs.readdir(paths.problems).catch(() => [])).filter((f) => f.endsWith('.md'));
