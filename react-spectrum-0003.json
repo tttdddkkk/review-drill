@@ -1,0 +1,20 @@
+{
+  "id": "react-spectrum-0003",
+  "items": [
+    {
+      "file": "packages/@react-aria/overlays/src/useOverlayPosition.ts",
+      "line": 14,
+      "side": "RIGHT",
+      "spec_ref": null,
+      "perspective": "correctness-general",
+      "note": "React 本体の useLayoutEffect をそのまま使うと、サーバーサイドレンダリングのテストが失敗する。サーバーでも安全に使えるよう、ライブラリ側で用意している useLayoutEffect を使うべき。",
+      "docs": [
+        {
+          "title": "React: useLayoutEffect",
+          "url": "https://react.dev/reference/react/useLayoutEffect",
+          "checked": "2026-11"
+        }
+      ]
+    }
+  ]
+}

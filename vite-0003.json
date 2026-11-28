@@ -1,0 +1,14 @@
+{
+  "id": "vite-0003",
+  "items": [
+    {
+      "file": "docs/guide/api-environment.md",
+      "line": 13,
+      "side": "LEFT",
+      "spec_ref": 3,
+      "perspective": "spec-general",
+      "note": "仕様は警告文の更新だけを求めているのに、節ごと削除している。この API はまだ実験的なので節は残し、リリース済みになった点だけ書き換えるべき。",
+      "docs": []
+    }
+  ]
+}

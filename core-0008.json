@@ -1,0 +1,20 @@
+{
+  "id": "core-0008",
+  "items": [
+    {
+      "file": "packages/runtime-core/src/hydrationStrategies.ts",
+      "line": 54,
+      "side": "RIGHT",
+      "spec_ref": null,
+      "perspective": "correctness-general",
+      "note": "forEach のコールバック内で return しても繰り返しは止まらないため、ビューポート内の要素が複数あると hydrate が何度も呼ばれる。ループを途中で抜けられる形に直す必要がある。",
+      "docs": [
+        {
+          "title": "MDN: Array.prototype.forEach()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/forEach",
+          "checked": "2026-11"
+        }
+      ]
+    }
+  ]
+}
