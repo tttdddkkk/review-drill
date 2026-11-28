@@ -1,0 +1,67 @@
+# 練習用のPRの答え合わせ（SPEC 6「GitHub の PR での練習」の 3）
+#
+# 練習用のPRに `/答え合わせ` とコメントすると、実際の指摘を同じ行にコメントする。
+# レビューの提出をきっかけにすると、練習用ブランチの中のワークフローが使われて動かない。
+# コメントをきっかけにすると main のワークフローが使われるので、こちらにしている。
+name: 答え合わせ
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  answer:
+    # PRへのコメントで、書き込み権限を持つ人が書いたものだけ
+    if: >-
+      github.event.issue.pull_request &&
+      contains(github.event.comment.body, '/答え合わせ') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: drill-answer-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      # コメントの本文は `/答え合わせ` だけのときに限る（前後の空白は無視する）
+      - name: コメントを確かめる
+        id: cmd
+        env:
+          BODY: ${{ github.event.comment.body }}
+        run: |
+          if [ "$(printf '%s' "$BODY" | tr -d '[:space:]')" = "/答え合わせ" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "コメントが /答え合わせ だけではないので、何もしません"
+          fi
+
+      - if: steps.cmd.outputs.ok == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: steps.cmd.outputs.ok == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: answers
+          path: answers
+          persist-credentials: false
+      - if: steps.cmd.outputs.ok == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - if: steps.cmd.outputs.ok == 'true'
+        run: npm ci
+
+      - name: 答えを付ける
+        if: steps.cmd.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+        run: node scripts/post-answers.mjs "$PR_NUMBER"

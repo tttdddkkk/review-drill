@@ -1,0 +1,52 @@
+# 既存のお題に、後から練習用のPRを作る（SPEC 6「GitHub の PR での練習」、11 の 5）
+# 新しいお題のPRは「お題を作る」ワークフローが作るので、普段は使わない。
+#
+# 必要なシークレット
+#   DRILL_DEPLOY_KEY  練習用ブランチの push に使う
+name: 練習用のPRを作る
+
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: 'お題のID（空白区切りで複数可。例：vite-0001）'
+        required: true
+
+concurrency:
+  group: make-drill-pr
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  create:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          ssh-key: ${{ secrets.DRILL_DEPLOY_KEY }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+
+      - name: 練習用のPRを作る
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          IDS: ${{ inputs.ids }}
+        run: |
+          read -ra ids <<< "$IDS"
+          for id in "${ids[@]}"; do
+            if [[ ! "$id" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+              echo "IDの形が正しくありません: $id"
+              exit 1
+            fi
+          done
+          node scripts/create-drill-pr.mjs "${ids[@]}"
