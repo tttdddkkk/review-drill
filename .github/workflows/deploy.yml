@@ -1,0 +1,77 @@
+# GitHub Pages へのデプロイ（SPEC 9）
+#
+# テストとビルドが通ったときだけ公開する。作者は main に直接 push できるため、
+# 壊れた変更が入っても公開サイトは前の状態のまま残るようにする。
+#
+# 事前の設定：Settings → Pages → Build and deployment の Source を「GitHub Actions」にする
+name: デプロイ
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# 同時に2つ公開しない。途中の公開は止めずに待つ
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      # 1. main と answers の両方をチェックアウトする
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: answers
+          path: answers
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+      # 3. 差分は SHA をキーにしたファイルとしてキャッシュする（中身は変わらないので再取得しない）。
+      #    問題が増えたら新しいキーで保存し直し、前のキャッシュを引き継ぐ
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .cache/diffs
+          key: diffs-${{ hashFiles('src/content/problems/*.md') }}
+          restore-keys: diffs-
+
+      # 2・4. キャッシュにない差分を GitHub API から取得し（認証付き）、答えは問題ごとの別JSONとして出力する
+      - name: ビルドする
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npm run build
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: dist
+
+  # 5. GitHub Pages にデプロイする
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

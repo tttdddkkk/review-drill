@@ -105,3 +105,15 @@ npm run check-answer -- answers/vite-0001.json --links   # --links でリンク�
 
 - `test`：単体テストと、テスト用のお題でのビルド
 - `guard`：コミットメッセージや PR の本文に元の OSS の PR・Issue への参照（URL や `owner/repo#123`）がないこと、お題のワークフローのコミットが問題ファイルの追加だけであることを確かめる
+
+## デプロイ
+
+`.github/workflows/deploy.yml`。`main` への push（お題の追加を含む）と手動実行で動き、テストとビルドが通ったときだけ GitHub Pages に公開する。
+
+- `main` と `answers` の両方をチェックアウトしてビルドする
+- 差分は `.cache/diffs/` に SHA をキーにして保存し、Actions のキャッシュで引き継ぐ（一度取得した差分は再取得しない）
+- `answers` ブランチだけを直したときは自動では動かないので、Actions タブから手動で実行する
+
+事前の設定：Settings → Pages → Build and deployment の Source を「GitHub Actions」にする。
+
+公開URL：https://tttdddkkk.github.io/review-drill/
