@@ -51,12 +51,16 @@ jobs:
       - run: npm ci
 
       - name: 依頼の内容を決める
+        id: request
         env:
           INPUT_REPO: ${{ inputs.repo }}
           INPUT_MODE: ${{ inputs.mode }}
           INPUT_PERSPECTIVE: ${{ inputs.perspective }}
           INPUT_COUNT: ${{ inputs.count }}
-        run: node scripts/prepare-request.mjs
+        run: |
+          node scripts/prepare-request.mjs
+          # やりとりの上限は問題数に合わせる（1問あたり約40回）
+          echo "max_turns=$(node -p '20 + 40 * require("./.work/request.json").count')" >> "$GITHUB_OUTPUT"
 
       - name: Claude がお題を作る
         uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
@@ -69,9 +73,22 @@ jobs:
           github_token: ${{ github.token }}
           prompt: |
             `.github/prompts/make-problem.md` を読み、その手順に従ってお題を作ってください。
+          # 既定の auto モードは、許可リストにないツールも安全確認を通れば実行する。
+          # 許可リストを厳密に守らせるため default にする。許可リストは空白を含むので引用符で囲む
           claude_args: |
-            --max-turns 60
-            --allowedTools Read,Write,Edit,Glob,Grep,Bash(node scripts/search-candidates.mjs:*),Bash(node scripts/fetch-problem.mjs:*),Bash(node scripts/check-answer.mjs:*)
+            --max-turns ${{ steps.request.outputs.max_turns }}
+            --permission-mode default
+            --allowedTools "Read,Write,Edit,Glob,Grep,Bash(node scripts/search-candidates.mjs:*),Bash(node scripts/fetch-problem.mjs:*),Bash(node scripts/check-answer.mjs:*)"
+
+      # 作れたお題のIDと、作れなかった理由だけを表示する（答えの中身は含まない）
+      - name: 結果を表示する
+        if: always()
+        run: |
+          {
+            echo '## お題を作った結果'
+            if [ -f .work/report.md ]; then cat .work/report.md; else echo 'Claude の報告がありません'; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ -f .work/report.md ] && cat .work/report.md || true
 
       # 答えの本文はログに出さず、ファイルだけを次のジョブに渡す（.work/ の元データは渡さない）
       - name: できたお題を渡す
