@@ -1,0 +1,14 @@
+{
+  "id": "core-0005",
+  "items": [
+    {
+      "file": "packages/shared/src/toDisplayString.ts",
+      "line": 23,
+      "side": "RIGHT",
+      "spec_ref": 4,
+      "perspective": "spec-general",
+      "note": "仕様が求めるのは toString の有無による分岐だけなのに、不要な分岐を足している。他の分岐で包含できるので、過剰な実装として削れる。",
+      "docs": []
+    }
+  ]
+}

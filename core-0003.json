@@ -1,0 +1,14 @@
+{
+  "id": "core-0003",
+  "items": [
+    {
+      "file": "packages/shared/src/normalizeProp.ts",
+      "line": 41,
+      "side": "RIGHT",
+      "spec_ref": 3,
+      "perspective": "readability-general",
+      "note": "コメント除去をスタイル文字列の分割後に個別に行っており回りくどい。cssText 全体に対して一度の置換で済ませるほうが単純で分かりやすい。",
+      "docs": []
+    }
+  ]
+}
