@@ -71,6 +71,13 @@ test('お題のpushは新しい問題と答えの追加だけ', () => {
   });
   assert.equal(bad.errors.length, 4, bad.errors.join('\n'));
   assert.match(checkPublishScope({ mainChanges: [], answerChanges: [] }).errors[0], /ありません/);
+  // オリジナルのお題は差分ファイルも追加できる。問題ファイルのない差分は止める
+  const orig = checkPublishScope({
+    mainChanges: parsePorcelain('?? src/content/problems/orig-0001.md\n?? src/content/problems/orig-0001.diff\n?? src/content/problems/orig-0002.diff\n'),
+    answerChanges: parsePorcelain('?? orig-0001.json\n'),
+  });
+  assert.deepEqual(orig.ids, ['orig-0001']);
+  assert.deepEqual(orig.errors, ['orig-0002 の差分に対応する問題ファイルがありません']);
 });
 
 test('元のPR・Issueへの参照を見つける（自分のリポジトリは除く）', () => {

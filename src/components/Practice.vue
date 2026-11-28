@@ -53,7 +53,9 @@ async function reveal() {
         {{ s.loading ? '読み込み中…' : '答え合わせ' }}
       </button>
       <span v-else class="muted">
-        答え合わせ済み ・ <a :href="s.answer.source.url" target="_blank" rel="noopener">元のPR</a>
+        答え合わせ済み<template v-if="s.answer.source.url">
+          ・ <a :href="s.answer.source.url" target="_blank" rel="noopener">元のPR</a></template
+        >
       </span>
       <span v-if="s.error" role="alert" class="error">{{ s.error }}</span>
     </div>

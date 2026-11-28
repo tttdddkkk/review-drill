@@ -13,7 +13,9 @@ export async function getStaticPaths() {
 
 export const GET: APIRoute = ({ props }) => {
   const { problem, answer } = props as { problem: Problem; answer: NonNullable<Awaited<ReturnType<typeof getAnswer>>> };
-  return new Response(JSON.stringify({ ...answer, source: { url: problem.data.source.url } }), {
+  const { source } = problem.data;
+  // オリジナルのお題には元のPRがない
+  return new Response(JSON.stringify({ ...answer, source: { url: source.kind === 'original' ? null : source.url } }), {
     headers: { 'Content-Type': 'application/json' },
   });
 };

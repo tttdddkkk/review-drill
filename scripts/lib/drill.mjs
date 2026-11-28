@@ -48,6 +48,22 @@ export function drillPaths(files) {
   return { base, head, excluded };
 }
 
+/**
+ * ファイル全体を文脈に含めた差分（オリジナルのお題）から、変更前と変更後のファイルの中身を組み立てる
+ * @returns {{ base: Map<string, string>, head: Map<string, string> }}
+ */
+export function fileTextsFromDiff(files) {
+  const base = new Map();
+  const head = new Map();
+  for (const f of files) {
+    const rows = f.hunks.flatMap((h) => h.rows);
+    const text = (keep) => rows.filter(keep).map((r) => r.text).join('\n') + '\n';
+    if (f.status !== 'added') base.set(f.oldName, text((r) => r.kind !== 'add'));
+    if (f.status !== 'deleted') head.set(f.name, text((r) => r.kind !== 'del'));
+  }
+  return { base, head };
+}
+
 /** 仕様照合モードの仕様のファイル。n 行目が Sn */
 export function specFileText(sentences) {
   return sentences.map((s) => `S${s.no} ${s.heading ? '■ ' : ''}${s.text}`).join('\n') + '\n';
@@ -80,12 +96,26 @@ export function prBody(problem, { siteUrl, excluded }) {
   if (excluded.length) {
     lines.push('', `次のファイルは、このPRには置いていません（公開サイトでは見られます）：${excluded.map((p) => `\`${p}\``).join('、')}`);
   }
-  lines.push('', `ファイルは元のリポジトリのライセンスに従います（\`${META_DIR}/\` を参照）。`);
+  lines.push(
+    '',
+    problem.source.kind === 'original'
+      ? 'ファイルは、練習のために Claude が問題を仕込んで書いたオリジナルのコードです。'
+      : `ファイルは元のリポジトリのライセンスに従います（\`${META_DIR}/\` を参照）。`,
+  );
   return lines.join('\n') + '\n';
 }
 
 /** 練習用ブランチに置く、出どころとライセンスの説明 */
-export function metaReadme(problem, { spdx, hasNotice }) {
+export function metaReadme(problem, { spdx, hasNotice } = {}) {
+  if (problem.source.kind === 'original') {
+    return [
+      '# このブランチについて',
+      '',
+      `review-drill のお題 ${problem.id} の練習用ブランチです。`,
+      'ファイルは、練習のために Claude が問題を仕込んで書いたオリジナルのコードです。',
+      '',
+    ].join('\n');
+  }
   return [
     '# このブランチについて',
     '',

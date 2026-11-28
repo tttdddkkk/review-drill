@@ -12,6 +12,8 @@
 //   .cache/diffs/<base>...<head>.diff  差分のキャッシュ（ビルドが使う）
 //   .work/<id>.raw.json            答えの元データ（レビューコメントの本文を含む。コミットしない）
 //   .work/<id>.draft.json          答えの下書き（埋めてから answers ブランチへ）
+//   .work/<id>.issue.json          仕様照合モードのとき、紐付いたIssue（仕様の元）。仕様をレビューコメントに引きずられずに
+//                                  書けるよう、答えの元データとは分けて置く
 //
 // 答えを見ないように、レビューコメントの本文は画面に出さない。
 import { execFile } from 'node:child_process';
@@ -99,11 +101,12 @@ async function main() {
   if (!values.force && existing.includes(id)) throw new Error(`${problemPath} はすでにあります（上書きするなら --force）`);
 
   const raw = rawAnswer({ id, author: pr.user.login, headSha: head.sha, comments, reviews, files });
+  let issueSource = null;
   if (values.mode === 'spec') {
     const issues = await linkedIssues(owner, repo, number);
     if (!issues.length) throw new Error('紐付いたIssueがないPRは、仕様照合モードにできません');
     // 仕様の元。要約して問題ファイルの本文に書く（本文をそのまま転載しない）
-    raw.spec_source = issues.map((i) => ({ number: i.number, title: i.title, body: i.body }));
+    issueSource = issues.map((i) => ({ number: i.number, title: i.title, body: i.body }));
   }
 
   const warnings = [...selectionWarnings({ pr, files }), ...head.warnings];
@@ -125,6 +128,7 @@ async function main() {
   await fs.mkdir('.work', { recursive: true });
   await fs.writeFile(`.work/${id}.raw.json`, JSON.stringify(raw, null, 2) + '\n');
   await fs.writeFile(`.work/${id}.draft.json`, JSON.stringify(draftAnswer(raw), null, 2) + '\n');
+  if (issueSource) await fs.writeFile(`.work/${id}.issue.json`, JSON.stringify(issueSource, null, 2) + '\n');
 
   const outside = raw.items.filter((i) => !i.in_diff).length;
   console.log(`

@@ -16,7 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { paths } from '../src/lib/paths.mjs';
 import { problemSchema } from '../src/lib/schema.mjs';
-import { loadDiff, parseDiff } from '../src/lib/diff.mjs';
+import { loadProblemDiff, parseDiff } from '../src/lib/diff.mjs';
 import { splitSpec } from '../src/lib/spec.mjs';
 import { readMd } from './lib/validate.mjs';
 import { ghJson, ghSend, fileAt } from './lib/github.mjs';
@@ -33,6 +33,7 @@ import {
   prBody,
   metaReadme,
   findLeaks,
+  fileTextsFromDiff,
   problemUrlOf,
 } from './lib/drill.mjs';
 
@@ -62,29 +63,47 @@ async function commit(dir, message) {
 
 async function createFor(id) {
   const md = await readMd(path.join(paths.problems, `${id}.md`));
-  const problem = problemSchema.parse(md.data);
-  const { repo, base_sha, head_sha } = problem.source;
+  const problem = { ...problemSchema.parse(md.data), id };
+  const original = problem.source.kind === 'original';
 
   if (await remoteHas(headBranch(id))) {
     console.log(`${id}: 練習用のブランチがすでにあるので飛ばします`);
     return;
   }
-  const license = await ghJson(['api', `repos/${repo}/license`]);
-  const spdx = license.license?.spdx_id;
-  if (!isPermissive(spdx)) {
-    console.log(`${id}: ${repo} のライセンス（${spdx ?? '不明'}）は転載を認めるものでないため、PRを作りません`);
-    return;
-  }
-  const licenseText = Buffer.from(license.content, license.encoding ?? 'base64');
+  // OSS のお題は、元のリポジトリのライセンスが転載を認めるものだけ。オリジナルのお題はライセンス表示がいらない
+  let licenseText = null;
   let notice = null;
-  if (spdx === 'Apache-2.0') {
-    for (const name of ['NOTICE', 'NOTICE.txt', 'NOTICE.md']) {
-      notice = await fileAt(repo, name, head_sha);
-      if (notice) break;
+  let spdx = null;
+  if (!original) {
+    const { repo, head_sha } = problem.source;
+    const license = await ghJson(['api', `repos/${repo}/license`]);
+    spdx = license.license?.spdx_id;
+    if (!isPermissive(spdx)) {
+      console.log(`${id}: ${repo} のライセンス（${spdx ?? '不明'}）は転載を認めるものでないため、PRを作りません`);
+      return;
+    }
+    licenseText = Buffer.from(license.content, license.encoding ?? 'base64');
+    if (spdx === 'Apache-2.0') {
+      for (const name of ['NOTICE', 'NOTICE.txt', 'NOTICE.md']) {
+        notice = await fileAt(repo, name, head_sha);
+        if (notice) break;
+      }
     }
   }
 
-  const files = parseDiff(await loadDiff({ repo, base: base_sha, head: head_sha }));
+  const files = parseDiff(await loadProblemDiff(problem));
+  const texts = original ? fileTextsFromDiff(files) : null;
+  // ファイルの中身を置く。OSS のお題は元のリポジトリから取得し、オリジナルのお題は差分から組み立てる
+  const place = async (dir, side, list) => {
+    if (!original) {
+      const { repo, base_sha, head_sha } = problem.source;
+      return writeFiles(dir, repo, side === 'base' ? base_sha : head_sha, list);
+    }
+    for (const p of list) {
+      await fs.mkdir(path.dirname(path.join(dir, p)), { recursive: true });
+      await fs.writeFile(path.join(dir, p), texts[side].get(p));
+    }
+  };
   const { base, head, excluded } = drillPaths(files);
   const siteUrl = problemUrlOf(ownRepo, id);
   const title = prTitle(problem);
@@ -101,9 +120,9 @@ async function createFor(id) {
   try {
     // 変更前：元のコミットは持ち込まず、ファイルの中身だけで新しくコミットする（SPEC 8）
     await git('.', 'worktree', 'add', '-q', '--orphan', '-b', baseBranch(id), baseDir);
-    await writeFiles(baseDir, repo, base_sha, base);
+    await place(baseDir, 'base', base);
     await fs.mkdir(path.join(baseDir, META_DIR), { recursive: true });
-    await fs.writeFile(path.join(baseDir, META_DIR, 'LICENSE'), licenseText);
+    if (licenseText) await fs.writeFile(path.join(baseDir, META_DIR, 'LICENSE'), licenseText);
     if (notice) await fs.writeFile(path.join(baseDir, META_DIR, 'NOTICE'), notice);
     await fs.writeFile(path.join(baseDir, META_DIR, 'README.md'), metaReadme(problem, { spdx, hasNotice: !!notice }));
     await commit(baseDir, messages.base);
@@ -111,7 +130,7 @@ async function createFor(id) {
     // 変更後：変更前から始めて、変更されたファイルを置き換える
     await git('.', 'worktree', 'add', '-q', '-b', headBranch(id), headDir, baseBranch(id));
     for (const p of base) if (!head.includes(p)) await fs.rm(path.join(headDir, p));
-    await writeFiles(headDir, repo, head_sha, head);
+    await place(headDir, 'head', head);
     if (problem.mode === 'spec') await fs.writeFile(path.join(headDir, SPEC_FILE), specFileText(splitSpec(md.body)));
     await commit(headDir, messages.head);
 

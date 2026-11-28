@@ -1,0 +1,20 @@
+diff --git a/src/todo.ts b/src/todo.ts
+index a22e4dc..086994f 100644
+--- a/src/todo.ts
++++ b/src/todo.ts
+@@ -1,8 +1,14 @@
+ export interface Todo {
+   title: string;
+   done: boolean;
+ }
+ 
+ export function addTodo(list: Todo[], title: string): Todo[] {
+-  return [...list, { title, done: false }];
++  const t = title.trim();
++  if (t.length > 50) return list;
++  return [...list, { title: t, done: false }];
++}
++
++export function countDone(list: Todo[]) {
++  return list.filter((t) => t.done).length;
+ }

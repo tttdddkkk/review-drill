@@ -20,7 +20,7 @@ export interface Answer {
   id: string;
   perspectives: string[];
   items: AnswerItem[];
-  source: { url: string };
+  source: { url: string | null };
 }
 
 /** 行コメントの置き場所。コードの行（file/side/line）か、仕様の文（spec） */

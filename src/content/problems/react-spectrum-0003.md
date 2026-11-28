@@ -1,6 +1,6 @@
 ---
 id: react-spectrum-0003
-mode: spec
+mode: normal
 source:
   repo: adobe/react-spectrum
   pr: 1695
