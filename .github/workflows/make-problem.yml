@@ -1,7 +1,8 @@
 # お題を作る（SPEC 7。手動実行）
 #
 # generate: Claude が候補を選び、答えを作る。GitHub への書き込み権限は持たせない
-# publish:  決まった手順で検証し、問題を main、答えを answers ブランチへデプロイキーで push する
+# publish:  決まった手順で検証し、問題を main、答えを answers ブランチへデプロイキーで push する。
+#           続けて練習用のブランチとPRを作る（SPEC 6「GitHub の PR での練習」）
 #
 # 必要なシークレット
 #   CLAUDE_CODE_OAUTH_TOKEN  claude setup-token で発行したトークン
@@ -88,9 +89,11 @@ jobs:
   publish:
     needs: generate
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
+      # 練習用のPRを作る
+      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -157,3 +160,13 @@ jobs:
           git add src/content/problems
           git commit -m "お題を追加: $IDS"
           git push origin HEAD:main
+
+      # 失敗しても、お題（公開サイト）はもう公開されている。「練習用のPRを作る」ワークフローで作り直せる
+      - name: 練習用のPRを作る
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          IDS: ${{ steps.check.outputs.ids }}
+        run: |
+          read -ra ids <<< "$IDS"
+          node scripts/create-drill-pr.mjs "${ids[@]}"

@@ -79,7 +79,7 @@ npm run check-answer -- answers/vite-0001.json --links   # --links でリンク�
 2つのジョブに分けている。
 
 1. **generate**：Claude が候補を選び、答えを作る。渡すのは読み取り専用の `GITHUB_TOKEN` だけで、Claude が使えるのはファイルの読み書きと3つのスクリプト（`search-candidates` / `fetch-problem` / `check-answer`）だけ。指示文は `.github/prompts/make-problem.md`
-2. **publish**：Claude を使わずに検証し（`scripts/check-publish.mjs`）、問題を `main`、答えを `answers` ブランチへデプロイキーで push する。変更が新しい問題と答えの追加だけでなければ push しない
+2. **publish**：Claude を使わずに検証し（`scripts/check-publish.mjs`）、問題を `main`、答えを `answers` ブランチへデプロイキーで push する。変更が新しい問題と答えの追加だけでなければ push しない。続けて練習用の PR を作る（下の「GitHub の PR での練習」）
 
 ### 初期設定
 
@@ -96,8 +96,34 @@ npm run check-answer -- answers/vite-0001.json --links   # --links でリンク�
    - Require a pull request before merging
    - Require status checks to pass：`test` と `guard`（CI が一度動いたあとで候補に出る）
    - Bypass list：`Repository admin` と `Deploy keys` だけ。`Claude` アプリは入れない
+4. **PR の作成の許可**：Settings → Actions → General → Workflow permissions の「Allow GitHub Actions to create and approve pull requests」にチェックを入れる（練習用の PR を作るため）
 
 ワークフローは `main` に入るまで Actions タブに出ない（手動実行のワークフローは既定のブランチにあるものだけが動く）。
+
+## GitHub の PR での練習
+
+公開サイトと同じお題を、このリポジトリの PR でも解ける。お題ごとに次の2つのブランチと PR がある。
+
+- `drill-base/<id>`：変更されたファイルの変更前の状態と、元のリポジトリのライセンス表示（`_review-drill/`）
+- `drill/<id>`：変更後の状態。仕様照合モードでは仕様のファイル（`DRILL_SPEC.md`、n 行目が Sn）も置く
+- PR は `drill/<id>` から `drill-base/<id>` へ向ける。`main` には向けず、マージしない
+
+やり方：
+
+1. 「Files changed」でレビューし、レビューを提出する
+2. PR に `/答え合わせ` とコメントする。`.github/workflows/drill-answer.yml` が、実際の指摘を同じ行にコメントし、観点チェックリストをまとめて1件コメントする（1つの PR で1回だけ）
+3. 終わったら PR を閉じる
+
+元の OSS に通知や参照が残らないように（SPEC 8）：
+
+- PR の本文、コミットメッセージ、答えのコメントには、元の PR の URL や `owner/repo#123`、メンションを書かない。投稿の前にスクリプトが確かめる
+- 元のリポジトリの `.github/` の中のファイルは練習用ブランチに置かない（元のワークフローがこのリポジトリで動くのを防ぐ）
+- 元のコミットは持ち込まず、ファイルの中身だけを bot として新しくコミットする
+- 自分のレビューコメントにも、元の PR の URL を貼らない
+
+元のリポジトリのライセンスが MIT・Apache-2.0・BSD・ISC でないお題は、PR を作らない（公開サイトだけで出題する）。
+
+既存のお題に後から PR を作るときは、Actions の「練習用のPRを作る」（`.github/workflows/make-drill-pr.yml`）を、お題の ID を入れて実行する。
 
 ## CI
 
