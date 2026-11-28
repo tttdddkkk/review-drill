@@ -5,7 +5,7 @@
       "file": "packages/runtime-dom/src/directives/vModel.ts",
       "line": 91,
       "side": "RIGHT",
-      "spec_ref": 1,
+      "spec_ref": null,
       "perspective": "readability-general",
       "note": "minLength と length を別々に確かめる条件が冗長。値が等しいかどうかだけを見れば足りる。",
       "docs": []
@@ -14,7 +14,7 @@
       "file": "packages/runtime-dom/src/modules/props.ts",
       "line": 32,
       "side": "RIGHT",
-      "spec_ref": 1,
+      "spec_ref": null,
       "perspective": "performance-general",
       "note": "厳密に等しい値は length も必ず等しいので、length の比較は意味がない。通常のケースではかえって遅くなる、根拠の薄い最適化。",
       "docs": []

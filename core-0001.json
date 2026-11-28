@@ -5,10 +5,16 @@
       "file": "packages/runtime-core/src/renderer.ts",
       "line": 2085,
       "side": "RIGHT",
-      "spec_ref": 2,
+      "spec_ref": null,
       "perspective": "async-cleanup",
       "note": "persisted なトランジションをまとめて除外したため、KeepAlive 内で v-show の leave が進行中の要素を動かしたときに、その leave を中断して後片付けする処理が走らなくなる。",
-      "docs": [{ "title": "Vue: KeepAlive", "url": "https://vuejs.org/guide/built-ins/keep-alive.html", "checked": "2026-11" }]
+      "docs": [
+        {
+          "title": "Vue: KeepAlive",
+          "url": "https://vuejs.org/guide/built-ins/keep-alive.html",
+          "checked": "2026-11"
+        }
+      ]
     }
   ]
 }
