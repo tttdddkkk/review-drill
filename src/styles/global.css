@@ -1,0 +1,163 @@
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #1f2328;
+  --muted: #59636e;
+  --border: #d1d9e0;
+  --surface: #f6f8fa;
+  --accent: #0969da;
+  --add-bg: #dafbe1;
+  --add-num: #aceebb;
+  --del-bg: #ffebe9;
+  --del-num: #ffcecb;
+  --hunk-bg: #ddf4ff;
+  --mine-bg: #fff8c5;
+  --mine-border: #d4a72c;
+  --answer-bg: #fbefff;
+  --answer-border: #8250df;
+  --warn: #9a6700;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117;
+    --fg: #e6edf3;
+    --muted: #9198a1;
+    --border: #3d444d;
+    --surface: #151b23;
+    --accent: #4493f8;
+    --add-bg: rgba(46, 160, 67, 0.15);
+    --add-num: rgba(46, 160, 67, 0.3);
+    --del-bg: rgba(248, 81, 73, 0.15);
+    --del-num: rgba(248, 81, 73, 0.3);
+    --hunk-bg: rgba(56, 139, 253, 0.15);
+    --mine-bg: rgba(187, 128, 9, 0.15);
+    --mine-border: #bb8009;
+    --answer-bg: rgba(163, 113, 247, 0.15);
+    --answer-border: #a371f7;
+    --warn: #d29922;
+  }
+  /* Shiki のデュアルテーマ。各トークンの --shiki-dark を使う */
+  .code span {
+    color: var(--shiki-dark) !important;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  line-height: 1.6;
+}
+
+a {
+  color: var(--accent);
+}
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.site-header .brand {
+  font-weight: 700;
+  color: var(--fg);
+  text-decoration: none;
+}
+.site-header nav {
+  display: flex;
+  gap: 16px;
+}
+
+.container {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px;
+}
+.container.wide {
+  max-width: 1600px;
+}
+
+h1 {
+  font-size: 1.5rem;
+  margin: 0.5rem 0 1rem;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.badge {
+  display: inline-block;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.badge.warn {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+.btn {
+  padding: 4px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--fg);
+}
+.btn.primary {
+  background: #1f883d;
+  border-color: #1f883d;
+  color: #fff;
+}
+.btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.btn:focus-visible,
+.line-btn:focus-visible,
+.sentence:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.card-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.card-list li {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 14px;
+}
+
+textarea {
+  width: 100%;
+  min-height: 4.5em;
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+}

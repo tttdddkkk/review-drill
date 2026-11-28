@@ -1,0 +1,25 @@
+{
+  "id": "demo-0002",
+  "items": [
+    {
+      "file": "src/search.ts",
+      "line": 3,
+      "spec_ref": 3,
+      "perspective": "spec-ambiguity",
+      "note": "仕様は「空ならすべて返す」なのに、空配列を返している"
+    },
+    {
+      "file": "src/search.ts",
+      "line": 1,
+      "perspective": "spec-ambiguity",
+      "note": "仕様にない件数の上限（limit）を足している（過剰実装）"
+    },
+    {
+      "file": null,
+      "line": null,
+      "spec_ref": 6,
+      "perspective": "spec-ambiguity",
+      "note": "「一致した部分」が最初の1か所か全部か、仕様から決まらない。仕様側を直す場面"
+    }
+  ]
+}

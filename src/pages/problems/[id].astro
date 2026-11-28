@@ -1,0 +1,47 @@
+---
+import Base from '../../layouts/Base.astro';
+import Practice from '../../components/Practice.vue';
+import { getProblems, getFiles, getSpec, getPerspectives, getAnswer, type Problem } from '../../lib/problems';
+import { url } from '../../lib/url';
+
+export async function getStaticPaths() {
+  return (await getProblems()).map((problem) => ({ params: { id: problem.id }, props: { problem } }));
+}
+
+const { problem } = Astro.props as { problem: Problem };
+const files = await getFiles(problem);
+const spec = getSpec(problem);
+// 答えの中身は渡さず、あるかどうかだけを渡す
+const hasAnswer = (await getAnswer(problem)) !== null;
+// チェックリストは観点図鑑の全体（この問題の想定観点は答えのJSONの側に入れる）
+const checklist = (await getPerspectives()).map(({ slug, title, category, look_at, examples }) => ({
+  slug,
+  title,
+  category,
+  lookAt: look_at,
+  exampleCount: examples.length,
+}));
+const { source } = problem.data;
+---
+
+<Base title={problem.id} wide>
+  <h1>
+    {problem.id}
+    <span class="badge">{problem.data.mode === 'spec' ? '仕様照合モード' : '通常モード'}</span>
+  </h1>
+  <p class="muted">
+    {source.repo} ・ {source.base_sha.slice(0, 7)}...{source.head_sha.slice(0, 7)}
+    （元のPRは答え合わせのあとに表示します）
+  </p>
+  <Practice
+    client:load
+    problemId={problem.id}
+    mode={problem.data.mode}
+    files={files}
+    spec={spec}
+    checklist={checklist}
+    answerUrl={url(`/answers/${problem.id}.json`)}
+    hasAnswer={hasAnswer}
+    perspectiveBase={url('/perspectives/')}
+  />
+</Base>

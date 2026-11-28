@@ -1,0 +1,26 @@
+{
+  "name": "review-drill",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "demo": "PROBLEMS_DIR=tests/fixtures/problems ANSWERS_DIR=tests/fixtures/answers DIFF_CACHE_DIR=tests/fixtures/diffs astro dev",
+    "build:demo": "PROBLEMS_DIR=tests/fixtures/problems ANSWERS_DIR=tests/fixtures/answers DIFF_CACHE_DIR=tests/fixtures/diffs astro build",
+    "fetch-problem": "node scripts/fetch-problem.mjs",
+    "check-answer": "node scripts/check-answer.mjs",
+    "test": "node --test \"tests/**/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "@astrojs/vue": "7.1.6",
+    "astro": "7.4.13",
+    "diff2html": "3.4.56",
+    "shiki": "4.0.2",
+    "vue": "3.5.46",
+    "yaml": "^2.9.1"
+  }
+}

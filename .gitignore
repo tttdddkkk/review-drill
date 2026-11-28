@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.astro/
+# ビルド時に取得した差分のキャッシュ（SHAがキーなので再取得不要）
+/.cache/
+# answers ブランチのチェックアウト先（git worktree add answers answers）
+/answers/
+# 取得スクリプトの作業ファイル（レビューコメントの本文を含むので公開しない）
+/.work/

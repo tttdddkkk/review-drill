@@ -1,0 +1,72 @@
+# CI（SPEC 4「変更の経路」、8「公開リポジトリでの制約」）
+# main のルールセットで、test と guard の成功を必須にする。
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      # テスト用のお題でビルドする（本物のお題のビルドはデプロイのワークフローで行う）
+      - run: npm run build:demo
+
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+
+      - name: コミットを確かめる（push）
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          # ブランチを新しく作ったpushでは before が 0 だけになるので、最後のコミットだけを見る
+          if [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            node scripts/check-push-scope.mjs "$AFTER~1..$AFTER"
+          else
+            node scripts/check-push-scope.mjs "$BEFORE..$AFTER"
+          fi
+
+      - name: コミットを確かめる（PR）
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/check-push-scope.mjs "$BASE..$HEAD"
+
+      - name: PRのタイトルと本文を確かめる
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s\n\n%s\n' "$PR_TITLE" "$PR_BODY" > "$RUNNER_TEMP/pr.txt"
+          node scripts/check-push-scope.mjs --text "$RUNNER_TEMP/pr.txt"

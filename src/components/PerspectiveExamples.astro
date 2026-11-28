@@ -1,0 +1,39 @@
+---
+import { isStale, loadConfig } from '../lib/site.mjs';
+import type { Perspective } from '../lib/problems';
+
+interface Props {
+  perspective: Perspective;
+}
+const { perspective } = Astro.props;
+const months = loadConfig().obsolescence_months;
+---
+
+{
+  perspective.examples.length > 0 && (
+    <ul class="examples">
+      {perspective.examples.map((ex) => (
+        <li>
+          <span class="badge">{ex.tech}</span> {ex.text}{' '}
+          <a href={ex.docs} target="_blank" rel="noopener">
+            公式ドキュメント
+          </a>{' '}
+          <span class="muted">（{ex.checked} 確認）</span>
+          {isStale(ex.checked, months) && (
+            <span class="badge warn" title={`確認から${months}か月以上たっています`}>
+              要見直し
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+<style>
+  .examples {
+    margin: 6px 0 0;
+    padding-left: 1.2em;
+    font-size: 0.9rem;
+  }
+</style>

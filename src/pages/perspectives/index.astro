@@ -1,0 +1,45 @@
+---
+import Base from '../../layouts/Base.astro';
+import PerspectiveExamples from '../../components/PerspectiveExamples.astro';
+import { getPerspectives } from '../../lib/problems';
+import { CATEGORY_LABELS } from '../../lib/site.mjs';
+import { CATEGORIES } from '../../lib/schema.mjs';
+import { url } from '../../lib/url';
+
+const perspectives = await getPerspectives();
+const groups = CATEGORIES.map((c) => ({ key: c, label: CATEGORY_LABELS[c], items: perspectives.filter((p) => p.category === c) }));
+---
+
+<Base title="観点図鑑">
+  <h1>観点図鑑</h1>
+  <p class="muted">具体例が多い（よく見落とす）観点を上に並べています。</p>
+  {
+    groups.map((g) => (
+      <section>
+        <h2>
+          {g.label} <span class="muted">{g.key}</span>
+        </h2>
+        {g.items.length === 0 ? (
+          <p class="muted">まだありません。</p>
+        ) : (
+          <ul class="card-list">
+            {g.items.map((p) => (
+              <li>
+                <a href={url(`/perspectives/${p.slug}/`)}>{p.title}</a>
+                <div class="muted">{p.look_at}</div>
+                <PerspectiveExamples perspective={p} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    ))
+  }
+</Base>
+
+<style>
+  h2 {
+    font-size: 1.1rem;
+    margin-top: 1.5rem;
+  }
+</style>

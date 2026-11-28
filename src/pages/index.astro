@@ -1,0 +1,29 @@
+---
+import Base from '../layouts/Base.astro';
+import { getProblems } from '../lib/problems';
+import { url } from '../lib/url';
+
+const problems = await getProblems();
+const fmt = (d: Date) => d.toISOString().slice(0, 10);
+---
+
+<Base title="問題">
+  <h1>問題</h1>
+  {
+    problems.length === 0 ? (
+      <p class="muted">まだ問題がありません。scripts/fetch-problem.mjs で作ります。</p>
+    ) : (
+      <ul class="card-list">
+        {problems.map((p) => (
+          <li>
+            <a href={url(`/problems/${p.id}/`)}>{p.id}</a>{' '}
+            <span class="badge">{p.data.mode === 'spec' ? '仕様照合' : '通常'}</span>{' '}
+            <span class="muted">
+              {p.data.source.repo} ・ {fmt(p.data.created)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</Base>
