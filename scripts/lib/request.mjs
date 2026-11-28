@@ -12,15 +12,16 @@ const MAX_COUNT = 5;
 export function resolveRequest(inputs, { config, problems, perspectives }) {
   const val = (v) => (v ?? '').trim();
   const isAuto = (v) => val(v) === '' || val(v) === AUTO;
-  // 対象のリポジトリ：config の repos を順番に回す。
-  // 作成日は日付だけで順番が決まらないので、問題がいちばん少ないリポジトリを選ぶ（同じなら repos の順で先のもの）
-  let repo;
-  if (isAuto(inputs.repo)) {
+  // 対象のリポジトリ：1問ごとに config の repos を順番に回す。
+  // 作成日は日付だけで順番が決まらないので、最初は問題がいちばん少ないリポジトリ（同じなら repos の順で先のもの）から
+  let firstRepo;
+  const autoRepo = isAuto(inputs.repo);
+  if (autoRepo) {
     const n = (r) => problems.filter((p) => p.source?.repo === r).length;
-    repo = config.repos.reduce((best, r) => (n(r) < n(best) ? r : best), config.repos[0]);
+    firstRepo = config.repos.reduce((best, r) => (n(r) < n(best) ? r : best), config.repos[0]);
   } else {
-    repo = val(inputs.repo);
-    if (!REPO.test(repo)) throw new Error(`repo は owner/repo で書きます: ${repo}`);
+    firstRepo = val(inputs.repo);
+    if (!REPO.test(firstRepo)) throw new Error(`repo は owner/repo で書きます: ${firstRepo}`);
   }
 
   // モード：1問ごとに通常モードと仕様照合モードを交互にする。
@@ -59,8 +60,12 @@ export function resolveRequest(inputs, { config, problems, perspectives }) {
   }
 
   const other = { normal: 'spec', spec: 'normal' };
-  const modes = Array.from({ length: count }, (_, i) => (alternate && i % 2 === 1 ? other[firstMode] : firstMode));
-  return { repo, modes, preferred_perspectives: preferred, count };
+  const start = config.repos.indexOf(firstRepo);
+  const slots = Array.from({ length: count }, (_, i) => ({
+    repo: autoRepo ? config.repos[(start + i) % config.repos.length] : firstRepo,
+    mode: alternate && i % 2 === 1 ? other[firstMode] : firstMode,
+  }));
+  return { problems: slots, preferred_perspectives: preferred, count };
 }
 
 /** 候補のPRから、機械的に外せるものを外す（SPEC 7「手順」2。残りの選別は Claude が行う） */
