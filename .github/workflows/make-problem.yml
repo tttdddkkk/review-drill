@@ -143,7 +143,8 @@ jobs:
           name: problems
           path: ${{ runner.temp }}/incoming
 
-      # 新しいファイルだけを置く。既存のファイルを上書きしない
+      # 新しいファイルだけを置く。既存のファイルを上書きしない。
+      # 答えのない問題ファイル（Claude が答えを作れなかった候補）は置かずに捨てる
       - name: お題を置く
         working-directory: ${{ github.workspace }}
         env:
@@ -151,8 +152,14 @@ jobs:
         run: |
           shopt -s nullglob
           for f in "$IN"/src/content/problems/*.md; do
-            dest="src/content/problems/$(basename "$f")"
-            [ -e "$dest" ] || cp "$f" "$dest"
+            id="$(basename "$f" .md)"
+            dest="src/content/problems/$id.md"
+            [ -e "$dest" ] && continue
+            if [ -e "$IN/answers/$id.json" ]; then
+              cp "$f" "$dest"
+            else
+              echo "答えがないので捨てます: $id"
+            fi
           done
           for f in "$IN"/answers/*.json; do
             dest="answers/$(basename "$f")"
