@@ -12,26 +12,29 @@ const MAX_COUNT = 5;
 export function resolveRequest(inputs, { config, problems, perspectives }) {
   const val = (v) => (v ?? '').trim();
   const isAuto = (v) => val(v) === '' || val(v) === AUTO;
-  const latest = [...problems].sort(
-    (a, b) => new Date(b.created).getTime() - new Date(a.created).getTime() || b.id.localeCompare(a.id),
-  )[0];
-
-  // 対象のリポジトリ：config の repos を順番に回す
-  let repo;
-  if (isAuto(inputs.repo)) {
-    const last = latest ? config.repos.indexOf(latest.source.repo) : -1;
-    repo = config.repos[(last + 1) % config.repos.length];
+  // 対象のリポジトリ：1問ごとに config の repos を順番に回す。
+  // 作成日は日付だけで順番が決まらないので、最初は問題がいちばん少ないリポジトリ（同じなら repos の順で先のもの）から
+  let firstRepo;
+  const autoRepo = isAuto(inputs.repo);
+  if (autoRepo) {
+    const n = (r) => problems.filter((p) => p.source?.repo === r).length;
+    firstRepo = config.repos.reduce((best, r) => (n(r) < n(best) ? r : best), config.repos[0]);
   } else {
-    repo = val(inputs.repo);
-    if (!REPO.test(repo)) throw new Error(`repo は owner/repo で書きます: ${repo}`);
+    firstRepo = val(inputs.repo);
+    if (!REPO.test(firstRepo)) throw new Error(`repo は owner/repo で書きます: ${firstRepo}`);
   }
 
-  // モード：通常モードと仕様照合モードを交互にする
-  let mode;
-  if (isAuto(inputs.mode)) mode = latest?.mode === 'normal' ? 'spec' : 'normal';
-  else {
-    mode = val(inputs.mode);
-    if (!['normal', 'spec'].includes(mode)) throw new Error(`mode は normal か spec です: ${mode}`);
+  // モード：1問ごとに通常モードと仕様照合モードを交互にする。
+  // 最初は、今までの問題が少ないほうのモードから（同じなら通常モード）
+  let firstMode;
+  let alternate = false;
+  if (isAuto(inputs.mode)) {
+    const n = (m) => problems.filter((p) => p.mode === m).length;
+    firstMode = n('spec') < n('normal') ? 'spec' : 'normal';
+    alternate = true;
+  } else {
+    firstMode = val(inputs.mode);
+    if (!['normal', 'spec'].includes(firstMode)) throw new Error(`mode は normal か spec です: ${firstMode}`);
   }
 
   // 観点：具体例が多い（よく見落とす）観点を優先する
@@ -56,7 +59,13 @@ export function resolveRequest(inputs, { config, problems, perspectives }) {
     }
   }
 
-  return { repo, mode, preferred_perspectives: preferred, count };
+  const other = { normal: 'spec', spec: 'normal' };
+  const start = config.repos.indexOf(firstRepo);
+  const slots = Array.from({ length: count }, (_, i) => ({
+    repo: autoRepo ? config.repos[(start + i) % config.repos.length] : firstRepo,
+    mode: alternate && i % 2 === 1 ? other[firstMode] : firstMode,
+  }));
+  return { problems: slots, preferred_perspectives: preferred, count };
 }
 
 /** 候補のPRから、機械的に外せるものを外す（SPEC 7「手順」2。残りの選別は Claude が行う） */

@@ -71,8 +71,8 @@ npm run check-answer -- answers/vite-0001.json --links   # --links でリンク�
 
 | 入力 | auto のとき |
 | --- | --- |
-| repo | `config.yml` の `repos` を順番に回す（直前の問題の次） |
-| mode | 通常と仕様照合を交互にする |
+| repo | 1問ごとに `config.yml` の `repos` を順番に回す（今までの問題が少ないリポジトリから） |
+| mode | 1問ごとに通常と仕様照合を交互にする（今までの問題が少ないほうから） |
 | perspective | 観点図鑑で具体例が多い観点を優先する |
 | count | `config.yml` の `count` |
 
