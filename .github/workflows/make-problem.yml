@@ -63,6 +63,7 @@ jobs:
           echo "max_turns=$(node -p '20 + 40 * require("./.work/request.json").count')" >> "$GITHUB_OUTPUT"
 
       - name: Claude がお題を作る
+        id: claude
         uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
         env:
           # スクリプトの gh が使う。読み取り専用
@@ -83,12 +84,16 @@ jobs:
       # 作れたお題のIDと、作れなかった理由だけを表示する（答えの中身は含まない）
       - name: 結果を表示する
         if: always()
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
         run: |
           {
             echo '## お題を作った結果'
             if [ -f .work/report.md ]; then cat .work/report.md; else echo 'Claude の報告がありません'; fi
-          } >> "$GITHUB_STEP_SUMMARY"
-          [ -f .work/report.md ] && cat .work/report.md || true
+            echo
+            echo '## Claude の実行'
+            node scripts/report-run.mjs "$EXECUTION_FILE"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       # 答えの本文はログに出さず、ファイルだけを次のジョブに渡す（.work/ の元データは渡さない）
       - name: できたお題を渡す
