@@ -1,0 +1,45 @@
+diff --git a/src/filter.ts b/src/filter.ts
+new file mode 100644
+index 0000000..328440d
+--- /dev/null
++++ b/src/filter.ts
+@@ -0,0 +1,25 @@
++import type { Article } from "./articles";
++
++export type ArticleQuery = {
++  keyword?: string;
++  tags?: string[];
++};
++
++function splitKeywords(keyword: string): string[] {
++  return keyword
++    .toLowerCase()
++    .split(/\s+/)
++    .filter((word) => word.length > 0);
++}
++
++export function filterArticles(articles: Article[], query: ArticleQuery): Article[] {
++  const words = splitKeywords(query.keyword ?? "");
++  const tags = query.tags ?? [];
++
++  return articles.filter((article) => {
++    const text = `${article.title}\n${article.body}`.toLowerCase();
++    const matchesKeyword = words.length === 0 || words.some((word) => text.includes(word));
++    const matchesTags = tags.length === 0 || tags.some((tag) => article.tags.includes(tag));
++    return matchesKeyword && matchesTags;
++  });
++}
+diff --git a/src/list.ts b/src/list.ts
+index 5cdcdbb..f05d85f 100644
+--- a/src/list.ts
++++ b/src/list.ts
+@@ -1,5 +1,6 @@
+-import { type Article, getPublished, sortByPublishedAt } from "./articles";
++import { type Article, getPublished } from "./articles";
++import { type ArticleQuery, filterArticles } from "./filter";
+ 
+-export function listArticles(articles: Article[]): Article[] {
+-  return sortByPublishedAt(getPublished(articles));
++export function listArticles(articles: Article[], query: ArticleQuery = {}): Article[] {
++  return filterArticles(getPublished(articles), query);
+ }
