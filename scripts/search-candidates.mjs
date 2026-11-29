@@ -4,12 +4,13 @@
 //   node scripts/search-candidates.mjs <owner/repo> <normal|spec> [--page N]
 //
 // 標準出力に、候補の一覧（JSON）を出す。レビューコメントの本文は含めない。
+// has_more は次のページを見るべきか（検索結果の残りがあり、5ページ目より前）。
 import { execFile } from 'node:child_process';
 import { promisify, parseArgs } from 'node:util';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { paths } from '../src/lib/paths.mjs';
-import { filterCandidates, searchQuery } from './lib/request.mjs';
+import { filterCandidates, hasMorePages, searchQuery, SEARCH_PER_PAGE } from './lib/request.mjs';
 import { readMd } from './lib/validate.mjs';
 
 const run = promisify(execFile);
@@ -26,7 +27,7 @@ async function main() {
     process.exit(2);
   }
   const q = searchQuery(repo, mode);
-  const found = await gh(['api', '-X', 'GET', 'search/issues', '-f', `q=${q}`, '-f', 'per_page=20', '-f', `page=${values.page}`]);
+  const found = await gh(['api', '-X', 'GET', 'search/issues', '-f', `q=${q}`, '-f', `per_page=${SEARCH_PER_PAGE}`, '-f', `page=${values.page}`]);
 
   const files = (await fs.readdir(paths.problems).catch(() => [])).filter((f) => f.endsWith('.md'));
   const usedUrls = await Promise.all(files.map(async (f) => (await readMd(path.join(paths.problems, f))).data.source?.url));
@@ -43,7 +44,10 @@ async function main() {
     deletions: pr.deletions,
     commits: pr.commits,
   }));
-  console.log(JSON.stringify({ query: q, page: Number(values.page), total: found.total_count, candidates }, null, 2));
+  const page = Number(values.page);
+  // has_more が true なら、このページの候補が0件でも次のページに残りがある
+  const has_more = hasMorePages(page, found.total_count);
+  console.log(JSON.stringify({ query: q, page, total: found.total_count, has_more, candidates }, null, 2));
 }
 
 main().catch((e) => {

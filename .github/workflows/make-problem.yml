@@ -79,7 +79,7 @@ jobs:
           claude_args: |
             --max-turns ${{ steps.request.outputs.max_turns }}
             --permission-mode default
-            --allowedTools "Read,Write,Edit,Glob,Grep,Bash(node scripts/search-candidates.mjs:*),Bash(node scripts/fetch-problem.mjs:*),Bash(node scripts/check-answer.mjs:*)"
+            --allowedTools "Read,Write,Edit,Glob,Grep,Bash(node scripts/search-candidates.mjs:*),Bash(node scripts/fetch-problem.mjs:*),Bash(node scripts/drop-problem.mjs:*),Bash(node scripts/check-answer.mjs:*)"
 
       # 作れたお題のIDと、作れなかった理由だけを表示する（答えの中身は含まない）
       - name: 結果を表示する
