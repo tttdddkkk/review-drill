@@ -1,0 +1,8 @@
+{
+  "id": "orig-0002",
+  "items": [
+    { "file": "src/tasks.ts", "line": 16, "side": "RIGHT", "spec_ref": 5, "perspective": "spec-general", "note": "仕様では絞り込みの対象はタイトルだけなのに、メモ（note）も検索対象に含めている", "docs": [] },
+    { "file": "src/tasks.ts", "line": 17, "side": "RIGHT", "spec_ref": 6, "perspective": "spec-ambiguity", "note": "複数のキーワードを「すべて含む」か「どれかを含む」かが仕様から決まらないのに、確認せずどれかを含めば一致とする実装を選んでいる", "docs": [] },
+    { "file": null, "line": null, "side": "RIGHT", "spec_ref": 10, "perspective": "spec-general", "note": "仕様にある絞り込み結果の件数表示が実装されていない", "docs": [] }
+  ]
+}
