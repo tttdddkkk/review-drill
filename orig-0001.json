@@ -1,0 +1,8 @@
+{
+  "id": "orig-0001",
+  "items": [
+    { "file": "src/filter.ts", "line": 21, "side": "RIGHT", "spec_ref": 5, "perspective": "spec-ambiguity", "note": "仕様の「指定したキーワードに一致する記事」は、すべてに一致（AND）とも、いずれかに一致（OR）とも読めるが、実装は片方（OR）を選んでいる。仕様側で明確にすべき。", "docs": [] },
+    { "file": "src/filter.ts", "line": 22, "side": "RIGHT", "spec_ref": 7, "perspective": "spec-general", "note": "仕様では選んだタグをすべて持つ記事だけを残すのに、いずれかのタグを持てば残す（some）実装になっている。", "docs": [] },
+    { "file": "src/list.ts", "line": 5, "side": "RIGHT", "spec_ref": 10, "perspective": "spec-general", "note": "仕様では結果を公開日の新しい順に並べるのに、並べ替えが外れて入力順のまま返している。", "docs": [] }
+  ]
+}
