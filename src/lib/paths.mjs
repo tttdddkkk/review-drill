@@ -12,4 +12,6 @@ export const paths = {
   // 取得した差分のキャッシュ。デプロイでは Actions のキャッシュに載せる
   diffCache: fromEnv('DIFF_CACHE_DIR', '.cache/diffs'),
   config: fromEnv('CONFIG_FILE', 'config.yml'),
+  // 取り下げたお題のID。連番で使い回さない
+  retiredIds: fromEnv('RETIRED_IDS_FILE', 'src/content/problems/retired-ids.txt'),
 };

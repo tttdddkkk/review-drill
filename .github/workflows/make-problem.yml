@@ -1,6 +1,7 @@
 # お題を作る（SPEC 7。手動実行）
 #
 # generate: Claude が候補を選び、答えを作る。GitHub への書き込み権限は持たせない
+# verify:   別の Claude が答えを見ずにレビューし、差分だけから導けない指摘を答えから外す（verify-problems.yml）
 # publish:  決まった手順で検証して push し、練習用のPRを作る（publish-problems.yml）
 #
 # 必要なシークレット
@@ -34,6 +35,8 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    outputs:
+      count: ${{ steps.request.outputs.count }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,6 +55,7 @@ jobs:
           INPUT_COUNT: ${{ inputs.count }}
         run: |
           node scripts/prepare-request.mjs
+          echo "count=$(node -p 'require("./.work/request.json").count')" >> "$GITHUB_OUTPUT"
           # やりとりの上限は問題数に合わせる（1問あたり約40回）
           echo "max_turns=$(node -p '20 + 40 * require("./.work/request.json").count')" >> "$GITHUB_OUTPUT"
 
@@ -91,26 +95,55 @@ jobs:
             node scripts/report-run.mjs "$EXECUTION_FILE"
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # 答えの本文はログに出さず、ファイルだけを次のジョブに渡す（.work/ の元データは渡さない）
-      - name: できたお題を渡す
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      # 新しいお題だけを集める。問題ファイルと差分のキャッシュ（review に渡す）と、答え（review には渡さない）を分ける。
+      # .work/ の元データ（レビューコメントの本文）は渡さない
+      - name: できたお題を集める
+        run: |
+          shopt -s nullglob
+          mkdir -p out/problems/src/content/problems out/answers/answers out/answers/report
+          for f in $(git status --porcelain=v1 -uall src/content/problems | awk '$1=="??"{print $2}'); do
+            id="$(basename "$f" .md)"
+            # 答えのない問題ファイル（答えを作れなかった候補）は渡さない
+            if [ -e "answers/$id.json" ]; then cp "$f" out/problems/src/content/problems/; fi
+          done
+          if [ -d .cache/diffs ]; then mkdir -p out/problems/.cache && cp -r .cache/diffs out/problems/.cache/; fi
+          for f in answers/*.json; do cp "$f" out/answers/answers/; done
+          if [ -f .work/report.md ]; then cp .work/report.md out/answers/report/; fi
+          ls out/problems/src/content/problems out/answers/answers
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: problems
-          path: |
-            src/content/problems/*.md
-            answers/*.json
-            .cache/diffs/
+          name: oss-problems
+          path: out/problems/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: oss-answers
+          path: out/answers/
+          if-no-files-found: error
+          retention-days: 1
+
+  # 答えを見ずにレビューし、差分だけから導けない指摘を答えから外す（verify-problems.yml）
+  verify:
+    needs: generate
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify-problems.yml
+    with:
+      name: oss
+      count: ${{ needs.generate.outputs.count }}
+      reconcile_prompt: .github/prompts/reconcile-oss.md
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
   publish:
-    needs: generate
+    needs: verify
     permissions:
       contents: read
       pull-requests: write
     uses: ./.github/workflows/publish-problems.yml
     with:
-      artifact: problems
+      artifact: oss-final
     secrets:
       DRILL_DEPLOY_KEY: ${{ secrets.DRILL_DEPLOY_KEY }}

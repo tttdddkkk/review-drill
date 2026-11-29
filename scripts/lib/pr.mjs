@@ -143,3 +143,11 @@ export function problemMarkdown({ id, mode, owner, repo, number, baseSha, headSh
   }
   return lines.join('\n') + '\n';
 }
+
+/** 取り下げたお題のIDの一覧（# で始まる行と空行は読み飛ばす） */
+export function parseRetiredIds(text) {
+  return text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'));
+}

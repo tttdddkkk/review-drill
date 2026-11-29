@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { parsePrUrl, firstReview, decideHeadSha, rawAnswer, draftAnswer, nextId, idPrefix, problemMarkdown, selectionWarnings } from '../scripts/lib/pr.mjs';
+import { parseRetiredIds, parsePrUrl, firstReview, decideHeadSha, rawAnswer, draftAnswer, nextId, idPrefix, problemMarkdown, selectionWarnings } from '../scripts/lib/pr.mjs';
 import { parseDiff } from '../src/lib/diff.mjs';
 import { problemSchema } from '../src/lib/schema.mjs';
 import { parse as parseYaml } from 'yaml';
@@ -92,4 +92,10 @@ test('問題のメタ情報はスキーマを満たし、数字だけのSHAも�
 test('選別の目安に合わないPRを警告する', () => {
   const pr = { user: user('dependabot[bot]', 'Bot'), title: 'chore(deps): update vite', merged_at: '2026-01-01' };
   assert.equal(selectionWarnings({ pr, files: [] }).length, 2);
+});
+
+test('取り下げたお題のIDの一覧を読み、連番で使い回さない', () => {
+  const retired = parseRetiredIds('# コメント\n\ncore-0009\n  core-0001  \n');
+  assert.deepEqual(retired, ['core-0009', 'core-0001']);
+  assert.equal(nextId('core', ['core-0005', ...retired]), 'core-0010');
 });

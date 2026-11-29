@@ -5,7 +5,7 @@
 //   node scripts/original.mjs new <n>          .work/request.json の n 番目（1始まり）の問題を始める。
 //                                              問題ID を決め、題材を書く場所（.work/orig/<id>/base と head）と問題ファイルを用意する
 //   node scripts/original.mjs finish <id>      base と head を比べて、ファイル全体を含む差分を src/content/problems/<id>.diff に書く
-//   node scripts/original.mjs drop <id>        お題を取りやめる（問題ファイル・差分・答えを消す）
+//   （お題を取りやめるときは scripts/drop-problem.mjs を使う）
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs/promises';
@@ -16,6 +16,7 @@ import { parseDiff, originalDiffFile } from '../src/lib/diff.mjs';
 import { loadConfig } from '../src/lib/site.mjs';
 import { readMd, readPerspectives } from './lib/validate.mjs';
 import { nextId } from './lib/pr.mjs';
+import { usedIds } from './lib/ids.mjs';
 import { resolveOriginalRequest, originalMarkdown, normalizeNoIndexDiff, checkLimits } from './lib/original.mjs';
 
 const run = promisify(execFile);
@@ -45,8 +46,8 @@ async function start(n) {
   const request = JSON.parse(await fs.readFile('.work/request.json', 'utf8'));
   const slot = request.problems[Number(n) - 1];
   if (!slot) throw new Error(`.work/request.json に ${n} 番目の問題がありません`);
-  const existing = (await fs.readdir(paths.problems).catch(() => [])).filter((f) => f.endsWith('.md')).map((f) => f.replace(/\.md$/, ''));
-  const id = nextId('orig', existing);
+  // 取り下げたお題のIDも数えて、同じIDを使い回さない
+  const id = nextId('orig', (await usedIds()).all);
   await fs.mkdir(path.join(workDir(id), 'base'), { recursive: true });
   await fs.mkdir(path.join(workDir(id), 'head'), { recursive: true });
   const created = new Date().toISOString().slice(0, 10);
@@ -82,22 +83,12 @@ async function finish(id) {
   for (const f of files) console.log(`  ${f.status} ${f.name}`);
 }
 
-async function drop(id) {
-  if (!/^orig-\d{4}$/.test(id ?? '')) throw new Error('ID は orig-0001 の形です');
-  for (const f of [path.join(paths.problems, `${id}.md`), originalDiffFile(id), path.join(paths.answers, `${id}.json`)]) {
-    await fs.rm(f, { force: true });
-  }
-  await fs.rm(workDir(id), { recursive: true, force: true });
-  console.log(`${id} を取りやめました`);
-}
-
 async function main() {
   const [cmd, arg] = process.argv.slice(2);
   if (cmd === 'prepare') return prepare();
   if (cmd === 'new' && arg) return start(arg);
   if (cmd === 'finish' && arg) return finish(arg);
-  if (cmd === 'drop' && arg) return drop(arg);
-  console.error('使い方: node scripts/original.mjs prepare | new <n> | finish <id> | drop <id>');
+  console.error('使い方: node scripts/original.mjs prepare | new <n> | finish <id>');
   process.exit(2);
 }
 
