@@ -3,15 +3,6 @@
   "items": [
     {
       "file": "docs/releases.md",
-      "line": 18,
-      "side": "RIGHT",
-      "spec_ref": null,
-      "perspective": "readability-general",
-      "note": "サポート対象のバージョンの説明が、どの範囲に修正が入るのかを正確に言い表していない。前のメジャーは最新のマイナーだけが対象であることを文に含めて、読み違いを防ぐべき。",
-      "docs": []
-    },
-    {
-      "file": "docs/releases.md",
       "line": 27,
       "side": "RIGHT",
       "spec_ref": null,
