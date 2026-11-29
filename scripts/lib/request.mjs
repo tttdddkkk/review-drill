@@ -68,6 +68,15 @@ export function searchQuery(repo, mode) {
     : `repo:${repo} is:pr is:merged review:changes_requested comments:>5`;
 }
 
+/** 候補を探す1ページの件数と、見るページの上限（SPEC 7「手順」1） */
+export const SEARCH_PER_PAGE = 20;
+export const SEARCH_MAX_PAGE = 5;
+
+/** 検索結果に次のページがあるか。GitHub の検索は 1000 件までしか返さない */
+export function hasMorePages(page, total) {
+  return page < SEARCH_MAX_PAGE && page * SEARCH_PER_PAGE < Math.min(total, 1000);
+}
+
 /** 候補のPRから、機械的に外せるものを外す（SPEC 7「手順」2。残りの選別は Claude が行う） */
 export function filterCandidates(prs, { usedUrls }) {
   return prs.filter(

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveRequest, filterCandidates, searchQuery } from '../scripts/lib/request.mjs';
+import { resolveRequest, filterCandidates, searchQuery, hasMorePages } from '../scripts/lib/request.mjs';
 import { checkPublishScope, findSourceRefs, checkPushedCommits, parsePorcelain, BOT } from '../scripts/lib/guard.mjs';
 
 const config = { repos: ['vitejs/vite', 'vuejs/core', 'adobe/react-spectrum'], count: 1 };
@@ -86,4 +86,13 @@ test('pushされたコミットを確かめる', () => {
 test('検索の条件：仕様照合モードはコメント数の条件をゆるめ、Issue の紐付きを加える', () => {
   assert.equal(searchQuery('a/b', 'normal'), 'repo:a/b is:pr is:merged review:changes_requested comments:>5');
   assert.equal(searchQuery('a/b', 'spec'), 'repo:a/b is:pr is:merged review:changes_requested comments:>=3 linked:issue');
+});
+
+test('検索結果に次のページがあるかは、件数と5ページの上限で決まる', () => {
+  assert.equal(hasMorePages(1, 20), false);
+  assert.equal(hasMorePages(1, 21), true);
+  assert.equal(hasMorePages(2, 45), true);
+  assert.equal(hasMorePages(4, 1000), true);
+  assert.equal(hasMorePages(5, 1000), false);
+  assert.equal(hasMorePages(1, 0), false);
 });
