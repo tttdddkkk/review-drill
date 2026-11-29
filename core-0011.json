@@ -1,0 +1,14 @@
+{
+  "id": "core-0011",
+  "items": [
+    {
+      "file": "packages/compiler-dom/src/transforms/stringifyStatic.ts",
+      "line": 395,
+      "side": "RIGHT",
+      "spec_ref": null,
+      "perspective": "readability-general",
+      "note": "「v-htmlの内容があるか」を別のフラグで持っているが、innerHTMLをundefinedで初期化して未設定の印にすれば、0やfalseも保てて、フラグ自体が要らなくなる。",
+      "docs": []
+    }
+  ]
+}
