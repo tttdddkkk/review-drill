@@ -75,10 +75,11 @@ npm run check-answer -- answers/vite-0001.json --links   # --links でリンク�
 | perspective | 観点図鑑で具体例が多い観点を優先する |
 | count | `config.yml` の `count` |
 
-2つのジョブに分けている。
+3つのジョブに分けている。
 
 1. **generate**：Claude が候補を選び、答えを作る。渡すのは読み取り専用の `GITHUB_TOKEN` だけで、Claude が使えるのはファイルの読み書きと3つのスクリプト（`search-candidates` / `fetch-problem` / `check-answer`）だけ。指示文は `.github/prompts/make-problem.md`
-2. **publish**：Claude を使わずに検証し（`scripts/check-publish.mjs`）、問題を `main`、答えを `answers` ブランチへデプロイキーで push する。変更が新しい問題と答えの追加だけでなければ push しない。続けて練習用の PR を作る（下の「GitHub の PR での練習」）。手順は `.github/workflows/publish-problems.yml` にあり、オリジナルのお題のワークフローと共通
+2. **verify**：別の Claude が、答えを渡されずに差分だけをレビューし（`.github/prompts/review-blind.md`）、さらに別の実行で答えと突き合わせる（`.github/prompts/reconcile-oss.md`）。要約が差分と食い違う指摘と、差分だけから導けない指摘を答えから外し、指摘が残らないお題は取りやめる。レビューが見つけた答えにない問題は足さない。手順は `.github/workflows/verify-problems.yml` にあり、オリジナルのお題のワークフローと共通
+3. **publish**：Claude を使わずに検証し（`scripts/check-publish.mjs`）、問題を `main`、答えを `answers` ブランチへデプロイキーで push する。変更が新しい問題と答えの追加だけでなければ push しない。続けて練習用の PR を作る（下の「GitHub の PR での練習」）。手順は `.github/workflows/publish-problems.yml` にあり、オリジナルのお題のワークフローと共通
 
 OSS のお題は通常モードだけで作る。OSS のレビューには仕様とのずれの指摘がほとんどないため、仕様照合モードのお題は下の「オリジナルのお題」で作る。
 
@@ -118,14 +119,23 @@ Claude のやりとりが上限を超えると、作業のステップは失敗�
 | perspective | 仕様照合モードは「仕様との整合」の観点、通常モードは具体例が多い観点 |
 | count | 1 |
 
-4つのジョブに分けている。答えを見ないよう、Claude Code のセッション（スキル）ではなくワークフローで作る。
+3つのジョブに分けている。答えを見ないよう、Claude Code のセッション（スキル）ではなくワークフローで作る。
 
 1. **generate**：Claude が題材を `.work/orig/<id>/base/` と `head/` に書き、`scripts/original.mjs finish` がファイル全体を含む差分を `src/content/problems/<id>.diff` に書く。指示文は `.github/prompts/make-original.md`
-2. **review**：別の Claude が、答えを渡されずに差分と仕様だけをレビューする（`.github/prompts/review-original.md`）
-3. **reconcile**：答えとレビューを突き合わせ、読み取れない指摘を外し、仕込んでいない本物の問題を足す（`.github/prompts/reconcile-original.md`）
-4. **publish**：お題を作るワークフローと同じ（`publish-problems.yml`）
+2. **verify**：お題を作るワークフローと同じ手順（`verify-problems.yml`）で、別の Claude が答えを見ずにレビューし、答えと突き合わせる。オリジナルのお題では、読み取れない指摘を外すだけでなく、仕込んでいない本物の問題を答えに足す（`.github/prompts/reconcile-original.md`）
+3. **publish**：お題を作るワークフローと同じ（`publish-problems.yml`）
 
 規模の上限（ファイル数、変更行数、仕込む問題の数）は `config.yml` の `originals` で決める。ID は `orig-0001` の形。お題を作るワークフローと同時には動かない（main への push がぶつかるため）。
+
+## お題を取り下げる
+
+答えが差分だけから導けないなど、お題として成り立たないものは取り下げる。
+
+1. `src/content/problems/<id>.md`（オリジナルのお題は `<id>.diff` も）を消し、`src/content/problems/retired-ids.txt` に ID を書き足す（PR にする）
+2. `answers` ブランチの `<id>.json` を消す
+3. 練習用の PR（`drill/<id>`）を閉じる
+
+`retired-ids.txt` に書いた ID は、連番を決めるときに数えて使い回さない（残っている練習用のブランチや PR とぶつかるため）。
 
 ## GitHub の PR での練習
 

@@ -1,8 +1,8 @@
 # オリジナルのお題を作る（SPEC 7「オリジナルのお題」。手動実行）
 #
 # generate:  Claude が題材を書き、問題を仕込み、答えを書く
-# review:    別の Claude が、答えを見ずに差分（と仕様）だけをレビューする。このジョブには答えを渡さない
-# reconcile: 答えとレビューを突き合わせ、読み取れない指摘を外し、仕込んでいない本物の問題を足す
+# verify:    別の Claude が答えを見ずにレビューし、答えと突き合わせる（verify-problems.yml）。
+#            読み取れない指摘を外し、仕込んでいない本物の問題を足す
 # publish:   決まった手順で検証して push し、練習用のPRを作る（publish-problems.yml）
 #
 # Claude Code のセッション（スキル）で作ると、仕込む問題や答えが会話の画面に出て作者の目に入るので、
@@ -84,7 +84,7 @@ jobs:
           claude_args: |
             --max-turns ${{ steps.request.outputs.max_turns }}
             --permission-mode default
-            --allowedTools "Read,Write,Edit,Glob,Grep,Bash(node scripts/original.mjs:*),Bash(node scripts/check-answer.mjs:*)"
+            --allowedTools "Read,Write,Edit,Glob,Grep,Bash(node scripts/original.mjs:*),Bash(node scripts/drop-problem.mjs:*),Bash(node scripts/check-answer.mjs:*)"
 
       - name: 結果を表示する
         if: always()
@@ -102,173 +102,43 @@ jobs:
       # 新しいお題だけを集める。問題ファイルと差分（review に渡す）と、答え（review には渡さない）を分ける
       - name: できたお題を集める
         run: |
-          mkdir -p out/problems/src/content/problems out/answers/answers out/report
+          shopt -s nullglob
+          mkdir -p out/problems/src/content/problems out/answers/answers out/answers/report
           for f in $(git status --porcelain=v1 -uall src/content/problems | awk '$1=="??"{print $2}'); do
             cp "$f" out/problems/src/content/problems/
           done
-          shopt -s nullglob
-          for f in answers/orig-*.json; do cp "$f" out/answers/answers/; done
-          if [ -f .work/report.md ]; then cp .work/report.md out/report/; fi
+          for f in answers/*.json; do cp "$f" out/answers/answers/; done
+          if [ -f .work/report.md ]; then cp .work/report.md out/answers/report/; fi
           ls out/problems/src/content/problems out/answers/answers
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: original-problems
           path: out/problems/
-          if-no-files-found: error
-          retention-days: 1
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: original-answers-draft
-          path: |
-            out/answers/
-            out/report/
-          if-no-files-found: error
-          retention-days: 1
-
-  review:
-    needs: generate
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # 問題ファイルと差分だけを受け取る。答えは受け取らない
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: original-problems
-          path: ${{ runner.temp }}/problems
-      - name: お題を置き、答えがないことを確かめる
-        env:
-          IN: ${{ runner.temp }}/problems/src/content/problems
-          COUNT: ${{ needs.generate.outputs.count }}
-        run: |
-          if ls answers/*.json >/dev/null 2>&1; then echo '答えがあります'; exit 1; fi
-          mkdir -p .work/review
-          cp "$IN"/* src/content/problems/
-          # 今回作ったお題だけを対象にする
-          for f in "$IN"/orig-*.md; do basename "$f" .md; done > .work/targets.txt
-          cat .work/targets.txt
-          echo "max_turns=$((10 + 20 * COUNT))" >> "$GITHUB_ENV"
-
-      - name: 別の Claude が答えを見ずにレビューする
-        id: claude
-        # やりとりの上限を超えると失敗扱いになるが、それまでの結果は次へ渡す（公開の前に検証する）
-        continue-on-error: true
-        uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
-        with:
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          github_token: ${{ github.token }}
-          prompt: |
-            `.github/prompts/review-original.md` を読み、その手順に従ってレビューしてください。
-          claude_args: |
-            --max-turns ${{ env.max_turns }}
-            --permission-mode default
-            --allowedTools "Read,Write,Glob,Grep"
-
-      - name: 結果を表示する
-        if: always()
-        env:
-          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
-        run: |
-          {
-            echo '## Claude の実行（答えを見ずにレビューする）'
-            node scripts/report-run.mjs "$EXECUTION_FILE"
-          } | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: original-review
-          path: .work/review/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
-
-  reconcile:
-    needs: [generate, review]
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-      - run: npm ci
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: original-problems
-          path: ${{ runner.temp }}/problems
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: original-answers-draft
-          path: ${{ runner.temp }}/draft
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: original-review
-          path: .work/review
-      - name: お題・答え・報告を置く
-        env:
-          IN: ${{ runner.temp }}/problems/src/content/problems
-          DRAFT: ${{ runner.temp }}/draft
-          COUNT: ${{ needs.generate.outputs.count }}
-        run: |
-          mkdir -p answers .work
-          cp "$IN"/* src/content/problems/
-          cp "$DRAFT"/answers/answers/*.json answers/ 2>/dev/null || true
-          if [ -f "$DRAFT/report/report.md" ]; then cp "$DRAFT/report/report.md" .work/report.md; fi
-          # 今回作ったお題（答えのあるもの）だけを対象にする
-          shopt -s nullglob
-          for f in answers/orig-*.json; do basename "$f" .json; done > .work/targets.txt
-          cat .work/targets.txt
-          echo "max_turns=$((10 + 20 * COUNT))" >> "$GITHUB_ENV"
-
-      - name: Claude が答えとレビューを突き合わせる
-        id: claude
-        # やりとりの上限を超えると失敗扱いになるが、それまでの結果は次へ渡す（公開の前に検証する）
-        continue-on-error: true
-        uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
-        with:
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          github_token: ${{ github.token }}
-          prompt: |
-            `.github/prompts/reconcile-original.md` を読み、その手順に従ってお題を仕上げてください。
-          claude_args: |
-            --max-turns ${{ env.max_turns }}
-            --permission-mode default
-            --allowedTools "Read,Write,Edit,Glob,Grep,Bash(node scripts/original.mjs drop:*),Bash(node scripts/check-answer.mjs:*)"
-
-      - name: 結果を表示する
-        if: always()
-        env:
-          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
-        run: |
-          {
-            echo '## お題の仕上げの結果'
-            if [ -f .work/report.md ]; then cat .work/report.md; else echo 'Claude の報告がありません'; fi
-            echo
-            echo '## Claude の実行（突き合わせる）'
-            node scripts/report-run.mjs "$EXECUTION_FILE"
-          } | tee -a "$GITHUB_STEP_SUMMARY"
-
-      # 公開の手順（publish-problems.yml）が受け取る形にそろえる
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: original-final
-          path: |
-            src/content/problems/orig-*.md
-            src/content/problems/orig-*.diff
-            answers/orig-*.json
+          name: original-answers
+          path: out/answers/
           if-no-files-found: error
           retention-days: 1
 
+  # 答えを見ずにレビューし、答えと突き合わせる（verify-problems.yml）
+  verify:
+    needs: generate
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify-problems.yml
+    with:
+      name: original
+      count: ${{ needs.generate.outputs.count }}
+      reconcile_prompt: .github/prompts/reconcile-original.md
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
   publish:
-    needs: reconcile
+    needs: verify
     permissions:
       contents: read
       pull-requests: write

@@ -15,7 +15,7 @@ review-drill のオリジナルのお題（コードレビューの練習問題�
 - git の操作、GitHub への投稿はしない
 - **問題のヒントをコードに残さない**：仕込んだ問題が分かるコメント（`// BUG`、`// TODO`、「ここで〜を忘れている」など）や、問題を示す名前を書かない。仕込んだ箇所も、ほかの箇所と同じくらい自然に書く
 - 最後の報告に、仕込んだ問題や答えの内容を書かない（作者が答えを見ないようにするため）
-- 使えるコマンドは `node scripts/original.mjs` と `node scripts/check-answer.mjs` だけ。手順に書いた形のまま実行し、`cd`、パイプ、リダイレクト、`&&` や `;` を付けない。ファイルの読み書きや一覧は Read / Write / Edit / Glob / Grep を使う
+- 使えるコマンドは `node scripts/original.mjs`、`node scripts/drop-problem.mjs`、`node scripts/check-answer.mjs` だけ。手順に書いた形のまま実行し、`cd`、パイプ、リダイレクト、`&&` や `;` を付けない。ファイルの読み書きや一覧は Read / Write / Edit / Glob / Grep を使う
 
 ## 手順
 
@@ -38,7 +38,7 @@ review-drill のオリジナルのお題（コードレビューの練習問題�
    - 仕様とのずれの指摘には、「仕様との整合」のカテゴリの観点（`spec-ambiguity`、`spec-general` など）を選び、対応する仕様の文の番号を `spec_ref` に書く。番号は、本文を段落・行と「。」で区切って1から数える（見出しも1文と数える）。`spec_ref` は仕様とのずれの指摘にだけ書く
    - `note` は、何が問題かを日本語の1〜2文で書く。`docs` は公式ドキュメント（MDN、各フレームワークの公式ドキュメント、WAI-ARIA APG、仕様書）に限る。確かなURLが分からなければ空でよい
 8. **問題ファイルを仕上げる**：`src/content/problems/<id>.md` の `perspectives` に、答えで使った観点の slug を書く
-9. **検証する**：`node scripts/check-answer.mjs answers/<id>.json --links` を実行し、OK になるまで直す。どうしても直せなければ `node scripts/original.mjs drop <id>` で取りやめ、次の問題に進む
+9. **検証する**：`node scripts/check-answer.mjs answers/<id>.json --links` を実行し、OK になるまで直す。どうしても直せなければ `node scripts/drop-problem.mjs <id>` で取りやめ、次の問題に進む
 
 ## 報告
 

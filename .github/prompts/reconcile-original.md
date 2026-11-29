@@ -2,7 +2,7 @@
 
 review-drill のオリジナルのお題について、作ったときの答え（`answers/<id>.json`）と、答えを見ずにレビューした結果（`.work/review/<id>.json`）を突き合わせ、答えを仕上げる。仕様は `SPEC.md` の「7. お題の生成」の「オリジナルのお題」の手順 5。
 
-対象は、`.work/targets.txt` に1行に1つずつ書かれたIDのお題。差分は `src/content/problems/<id>.diff`、仕様（仕様照合モード）は `src/content/problems/<id>.md` の本文にある。
+対象は、`.work/targets.txt` に1行に1つずつ書かれたIDのお題。差分は `src/content/problems/<id>.diff`（`.work/review-input/<id>.diff` と同じ）、仕様（仕様照合モード）は `src/content/problems/<id>.md` の本文にある。
 
 ## やること
 
@@ -13,7 +13,7 @@ review-drill のオリジナルのお題について、作ったときの答え�
 2. **仕込んでいない問題**：レビューの指摘のうち、答えにないものを見る
    - 根拠のある本物の問題なら、答えに足す（観点は観点図鑑から選ぶ。仕様とのずれなら「仕様との整合」のカテゴリの観点にし、`spec_ref` を書く。それ以外は `spec_ref` を `null` にする）
    - 好みの問題や、誤った指摘は足さない
-3. **お題として成り立つか**：答えの項目が1つも残らない場合、または仕様照合モードで仕様とのずれの指摘（`spec_ref` のある「仕様との整合」の項目）が1つも残らない場合は、`node scripts/original.mjs drop <id>` で取りやめる
+3. **お題として成り立つか**：答えの項目が1つも残らない場合、または仕様照合モードで仕様とのずれの指摘（`spec_ref` のある「仕様との整合」の項目）が1つも残らない場合は、`node scripts/drop-problem.mjs <id>` で取りやめる
 4. **仕上げ**：`src/content/problems/<id>.md` の `perspectives` を、答えで使った観点に合わせる。`node scripts/check-answer.mjs answers/<id>.json --links` が OK になるまで直す
 
 ## 報告
@@ -26,4 +26,4 @@ review-drill のオリジナルのお題について、作ったときの答え�
 ## 守ること
 
 - 変えてよいのは、`answers/<id>.json`、`src/content/problems/<id>.md` のフロントマター、`.work/report.md` だけ。コード（差分）は変えない
-- 使えるコマンドは `node scripts/original.mjs drop` と `node scripts/check-answer.mjs` だけ。手順に書いた形のまま実行し、`cd`、パイプ、リダイレクト、`&&` や `;` を付けない。ファイルの読み書きや一覧は Read / Write / Edit / Glob / Grep を使う
+- 使えるコマンドは `node scripts/drop-problem.mjs` と `node scripts/check-answer.mjs` だけ。手順に書いた形のまま実行し、`cd`、パイプ、リダイレクト、`&&` や `;` を付けない。ファイルの読み書きや一覧は Read / Write / Edit / Glob / Grep を使う

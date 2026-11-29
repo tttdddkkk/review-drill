@@ -1,0 +1,192 @@
+# できたお題を確かめる（お題を作るワークフローとオリジナルのお題のワークフローが共通で使う）
+#
+# review:    別の Claude が、答えを見ずに差分（と仕様）だけをレビューする。答えも、問題ファイルのフロントマター
+#            （想定される観点）も渡さない。渡すのは scripts/review-input.mjs が書き出す差分と仕様だけ
+# reconcile: 答えとレビューを突き合わせる。指示文は呼び出し側が決める
+#            （OSS は読み取れない指摘を外すだけ、オリジナルは本物の問題を足すこともある）
+#
+# 受け取る成果物（<name> は呼び出し側が決める）
+#   <name>-problems  src/content/problems/ の新しい問題ファイル（オリジナルは差分も）と .cache/diffs/
+#   <name>-answers   answers/ の答えと report/report.md
+# 渡す成果物
+#   <name>-final     公開の手順（publish-problems.yml）が受け取る形
+name: お題を確かめる
+
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: '成果物の名前の頭'
+        type: string
+        required: true
+      count:
+        description: '問題の数（やりとりの上限を決める）'
+        type: string
+        required: true
+      reconcile_prompt:
+        description: '突き合わせの指示文のパス'
+        type: string
+        required: true
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: true
+
+permissions: {}
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.name }}-problems
+          path: ${{ runner.temp }}/problems
+
+      # 差分と仕様だけを書き出し、問題ファイルそのもの（想定される観点を含む）は消す
+      - name: レビューに渡すものを用意する
+        env:
+          IN: ${{ runner.temp }}/problems
+          COUNT: ${{ inputs.count }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if ls answers/*.json >/dev/null 2>&1; then echo '答えがあります'; exit 1; fi
+          mkdir -p .work/review
+          shopt -s nullglob
+          for f in "$IN"/src/content/problems/*.md; do basename "$f" .md; done > .work/targets.txt
+          cat .work/targets.txt
+          PROBLEMS_DIR="$IN/src/content/problems" DIFF_CACHE_DIR="$IN/.cache/diffs" node scripts/review-input.mjs
+          rm -rf "$IN"
+          echo "max_turns=$((10 + 20 * COUNT))" >> "$GITHUB_ENV"
+
+      - name: 別の Claude が答えを見ずにレビューする
+        id: claude
+        # やりとりの上限を超えると失敗扱いになるが、それまでの結果は次へ渡す
+        continue-on-error: true
+        uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: |
+            `.github/prompts/review-blind.md` を読み、その手順に従ってレビューしてください。
+          claude_args: |
+            --max-turns ${{ env.max_turns }}
+            --permission-mode default
+            --allowedTools "Read,Write,Glob,Grep"
+
+      - name: 結果を表示する
+        if: always()
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          {
+            echo '## Claude の実行（答えを見ずにレビューする）'
+            node scripts/report-run.mjs "$EXECUTION_FILE"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.name }}-review
+          path: |
+            .work/targets.txt
+            .work/review/
+            .work/review-input/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  reconcile:
+    needs: review
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.name }}-problems
+          path: ${{ runner.temp }}/problems
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.name }}-answers
+          path: ${{ runner.temp }}/answers
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.name }}-review
+          path: .work
+      - name: お題・答え・報告を置く
+        env:
+          IN: ${{ runner.temp }}/problems
+          ANS: ${{ runner.temp }}/answers
+          COUNT: ${{ inputs.count }}
+        run: |
+          shopt -s nullglob
+          mkdir -p answers .cache
+          cp "$IN"/src/content/problems/* src/content/problems/
+          if [ -d "$IN/.cache/diffs" ]; then cp -r "$IN/.cache/diffs" .cache/; fi
+          for f in "$ANS"/answers/*.json; do cp "$f" answers/; done
+          if [ -f "$ANS/report/report.md" ]; then cp "$ANS/report/report.md" .work/report.md; fi
+          echo "max_turns=$((10 + 20 * COUNT))" >> "$GITHUB_ENV"
+
+      - name: Claude が答えとレビューを突き合わせる
+        id: claude
+        continue-on-error: true
+        uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: |
+            `${{ inputs.reconcile_prompt }}` を読み、その手順に従ってお題を仕上げてください。
+          claude_args: |
+            --max-turns ${{ env.max_turns }}
+            --permission-mode default
+            --allowedTools "Read,Write,Edit,Glob,Grep,Bash(node scripts/drop-problem.mjs:*),Bash(node scripts/check-answer.mjs:*)"
+
+      - name: 結果を表示する
+        if: always()
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          {
+            echo '## お題を作った結果'
+            if [ -f .work/report.md ]; then cat .work/report.md; else echo 'Claude の報告がありません'; fi
+            echo
+            echo '## Claude の実行（突き合わせる）'
+            node scripts/report-run.mjs "$EXECUTION_FILE"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # 新しいお題（取りやめなかったもの）だけを、公開の手順が受け取る形に集める
+      - name: 仕上がったお題を集める
+        run: |
+          shopt -s nullglob
+          mkdir -p out/src/content/problems out/answers
+          for f in $(git status --porcelain=v1 -uall src/content/problems | awk '$1=="??"{print $2}'); do cp "$f" out/src/content/problems/; done
+          for f in answers/*.json; do cp "$f" out/answers/; done
+          if [ -d .cache/diffs ]; then mkdir -p out/.cache && cp -r .cache/diffs out/.cache/; fi
+          ls out/src/content/problems out/answers
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.name }}-final
+          path: out/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1

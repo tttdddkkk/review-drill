@@ -22,6 +22,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { parseDiff, diffCacheFile } from '../src/lib/diff.mjs';
+import { usedIds } from './lib/ids.mjs';
 import { paths } from '../src/lib/paths.mjs';
 import {
   parsePrUrl,
@@ -95,8 +96,10 @@ async function main() {
   const diffText = await gh(['api', '-H', 'Accept: application/vnd.github.diff', `repos/${full}/compare/${baseSha}...${head.sha}`]);
   const files = parseDiff(diffText);
 
-  const existing = (await fs.readdir(paths.problems).catch(() => [])).map((f) => f.replace(/\.md$/, ''));
-  const id = values.id ?? nextId(idPrefix(repo), existing);
+  // 取り下げたお題のIDも数えて、同じIDを使い回さない
+  const { existing, all } = await usedIds();
+  const id = values.id ?? nextId(idPrefix(repo), all);
+  if (values.id && !existing.includes(id) && all.includes(id)) throw new Error(`${id} は取り下げたお題のIDなので使えません`);
   const problemPath = path.join(paths.problems, `${id}.md`);
   if (!values.force && existing.includes(id)) throw new Error(`${problemPath} はすでにあります（上書きするなら --force）`);
 
