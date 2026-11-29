@@ -14,11 +14,6 @@ on:
       repo:
         description: '対象のリポジトリ（owner/repo）。auto なら1問ごとに config.yml の repos を順番に回す'
         default: auto
-      mode:
-        description: 'モード。auto なら1問ごとに通常と仕様照合を交互にする'
-        type: choice
-        options: [auto, normal, spec]
-        default: auto
       perspective:
         description: '優先する観点の slug。auto なら具体例が多い観点'
         default: auto
@@ -53,7 +48,6 @@ jobs:
         id: request
         env:
           INPUT_REPO: ${{ inputs.repo }}
-          INPUT_MODE: ${{ inputs.mode }}
           INPUT_PERSPECTIVE: ${{ inputs.perspective }}
           INPUT_COUNT: ${{ inputs.count }}
         run: |
@@ -61,8 +55,11 @@ jobs:
           # やりとりの上限は問題数に合わせる（1問あたり約40回）
           echo "max_turns=$(node -p '20 + 40 * require("./.work/request.json").count')" >> "$GITHUB_OUTPUT"
 
+      # やりとりの上限を超えると action は失敗扱いにするが、それまでにできたお題は公開したい。
+      # 公開の前に check-publish が範囲・形式・差分の行・リンクを確かめるので、途中の結果が紛れ込むことはない
       - name: Claude がお題を作る
         id: claude
+        continue-on-error: true
         uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
         env:
           # スクリプトの gh が使う。読み取り専用

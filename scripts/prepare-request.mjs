@@ -17,7 +17,6 @@ async function main() {
   const request = resolveRequest(
     {
       repo: process.env.INPUT_REPO,
-      mode: process.env.INPUT_MODE,
       perspective: process.env.INPUT_PERSPECTIVE,
       count: process.env.INPUT_COUNT,
     },

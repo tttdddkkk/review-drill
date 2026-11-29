@@ -72,6 +72,8 @@ jobs:
 
       - name: Claude がお題を作る
         id: claude
+        # やりとりの上限を超えると失敗扱いになるが、それまでの結果は次へ渡す（公開の前に検証する）
+        continue-on-error: true
         uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -153,6 +155,8 @@ jobs:
 
       - name: 別の Claude が答えを見ずにレビューする
         id: claude
+        # やりとりの上限を超えると失敗扱いになるが、それまでの結果は次へ渡す（公開の前に検証する）
+        continue-on-error: true
         uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -226,6 +230,8 @@ jobs:
 
       - name: Claude が答えとレビューを突き合わせる
         id: claude
+        # やりとりの上限を超えると失敗扱いになるが、それまでの結果は次へ渡す（公開の前に検証する）
+        continue-on-error: true
         uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
