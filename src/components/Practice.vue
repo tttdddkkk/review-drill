@@ -58,6 +58,7 @@ async function reveal() {
         >
       </span>
       <span v-if="s.error" role="alert" class="error">{{ s.error }}</span>
+      <a class="to-checklist" href="#checklist">観点チェックリストへ</a>
     </div>
     <p v-if="!s.answer" class="hint muted">
       行番号を押すとコメントを書けます{{ mode === 'spec' ? '。仕様の文にも付けられます' : '' }}。結果は保存されません。
@@ -82,26 +83,29 @@ async function reveal() {
           </li>
         </ul>
       </section>
-
-      <section class="panel" aria-labelledby="check-h">
-        <h2 id="check-h">観点チェックリスト</h2>
-        <p class="muted">見た観点に印を付けて、見なかった観点を確かめます（保存されません）。</p>
-        <ul class="checklist">
-          <li v-for="p in checklist" :key="p.slug" :class="{ expected: expected.has(p.slug) }">
-            <label>
-              <input v-model="seen[p.slug]" type="checkbox" />
-              <span class="title">{{ p.title }}</span>
-              <span v-if="expected.has(p.slug)" class="badge">この問題の観点</span>
-              <span v-if="expected.has(p.slug) && !seen[p.slug]" class="badge warn">見なかった</span>
-            </label>
-            <div class="look muted">{{ p.lookAt }}</div>
-          </li>
-        </ul>
-        <p class="muted">
-          見落とした観点は <code>src/content/perspectives/</code> に書き足します。
-        </p>
-      </section>
     </template>
+
+    <!-- チェックリストは観点図鑑の全体なので、答え合わせの前から出す。この問題の観点の印だけは答え合わせまで出さない -->
+    <section id="checklist" class="panel" aria-labelledby="check-h">
+      <h2 id="check-h">観点チェックリスト</h2>
+      <p class="muted">
+        レビューしながら見た観点に印を付けます。答え合わせのあと、この問題の観点のうち印のないものに「見なかった」が付きます（保存されません）。
+      </p>
+      <ul class="checklist">
+        <li v-for="p in checklist" :key="p.slug" :class="{ expected: expected.has(p.slug) }">
+          <label>
+            <input v-model="seen[p.slug]" type="checkbox" />
+            <span class="title">{{ p.title }}</span>
+            <span v-if="expected.has(p.slug)" class="badge">この問題の観点</span>
+            <span v-if="expected.has(p.slug) && !seen[p.slug]" class="badge warn">見なかった</span>
+          </label>
+          <div class="look muted">{{ p.lookAt }}</div>
+        </li>
+      </ul>
+      <p class="muted">
+        見落とした観点は <code>src/content/perspectives/</code> に書き足します。
+      </p>
+    </section>
   </div>
 </template>
 
@@ -147,6 +151,14 @@ async function reveal() {
   margin-top: 24px;
   border-top: 1px solid var(--border);
   padding-top: 8px;
+}
+/* 固定したツールバーに見出しが隠れないようにする */
+#checklist {
+  scroll-margin-top: 56px;
+}
+.to-checklist {
+  margin-left: auto;
+  font-size: 0.875rem;
 }
 .panel h2 {
   font-size: 1.1rem;
