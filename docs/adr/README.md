@@ -20,3 +20,4 @@
 | [0011](0011-show-checklist-before-answers.md) | 観点チェックリストを答え合わせの前から表示する | 採用 |
 | [0012](0012-blind-review-for-oss.md) | OSS のお題も答えを見ずにレビューして確かめ、取り下げたお題の ID は使い回さない | 採用 |
 | [0013](0013-yearly-link-check.md) | 公開済みのリンクは、年に1回の定期実行で確かめる | 採用 |
+| [0014](0014-mention-dispatches-workflows.md) | メンションの依頼は、Claude が読み取り、手動実行と同じワークフローを呼び出す | 採用 |
