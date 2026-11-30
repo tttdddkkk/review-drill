@@ -1,0 +1,45 @@
+# リンク確認（SPEC 11「リンク確認のCI」）
+#
+# 公開済みのお題の答えと観点図鑑のリンクが、あとから切れていないかを確かめる。
+# お題を公開するときの確認（check-answer.mjs --links）とは別。切れたリンクがあれば失敗する。
+# 報告には、答えの URL を書かない（お題の ID と件数だけ。答え合わせの手がかりになるため）。
+#
+# 年に1回（12月1日）と、手動実行で動かす。陳腐化アラートの期間（12か月）に合わせている。
+# 公開リポジトリでは、60日間リポジトリに動きがないと、定期実行が自動で止まる。止まったら Actions のタブで有効にし直す
+name: リンク確認
+
+on:
+  schedule:
+    - cron: '23 1 1 12 *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: answers
+          path: answers
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - name: リンクを確かめる
+        # 切れたリンクがあればスクリプトが失敗する。tee を挟んでも失敗が伝わるよう pipefail を付ける
+        shell: bash
+        run: |
+          {
+            echo '## リンク確認の結果'
+            node scripts/check-links.mjs
+          } | tee -a "$GITHUB_STEP_SUMMARY"
