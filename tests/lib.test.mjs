@@ -8,7 +8,7 @@ import { findMentions, stripMentions } from '../src/lib/mentions.mjs';
 import { checkAnswer } from '../src/lib/answers.mjs';
 import { answerSchema } from '../src/lib/schema.mjs';
 import { isStale, sortPerspectives, checklistMarkdown } from '../src/lib/site.mjs';
-import { hasAnchor, checkLink } from '../scripts/lib/links.mjs';
+import { hasAnchor, checkLink, collectLinks, linkReport } from '../scripts/lib/links.mjs';
 
 const read = (f) => fs.readFileSync(new URL(`./fixtures/${f}`, import.meta.url), 'utf8');
 const files = parseDiff(read('diffs/1111111111111111111111111111111111111111...2222222222222222222222222222222222222222.diff'));
@@ -105,4 +105,31 @@ test('仕様照合モードの規則：spec_ref は仕様との整合の指摘�
   assert.equal(errors.length, 2, errors.join('\n'));
   // categories を渡さないとき（古い呼び出し）は、この規則を確かめない
   assert.deepEqual(checkAnswer(wrongRef, { ...ctx, categories: undefined }), []);
+});
+
+test('確かめるリンクを、同じURLは1回にまとめて集める', () => {
+  const links = collectLinks({
+    answers: [
+      { id: 'a-0001', items: [{ docs: [{ url: 'https://x.test/1' }] }, { docs: [{ url: 'https://x.test/2' }] }] },
+      { id: 'a-0002', items: [{ docs: [{ url: 'https://x.test/1' }] }] },
+    ],
+    perspectives: [{ slug: 'p', examples: [{ docs: 'https://x.test/2' }, {}] }, { slug: 'q' }],
+  });
+  assert.equal(links.size, 2);
+  assert.deepEqual([...links.get('https://x.test/1').answers], ['a-0001', 'a-0002']);
+  assert.deepEqual([...links.get('https://x.test/2').perspectives], ['p']);
+});
+
+test('切れたリンクの報告に、答えのURLを書かない', () => {
+  assert.match(linkReport([], 3), /3 件は、すべて生きていました/);
+  const report = linkReport(
+    [
+      { url: 'https://secret.test/answer', problem: 'HTTP 404', answers: new Set(['a-0001']), perspectives: new Set() },
+      { url: 'https://public.test/doc', problem: 'HTTP 410', answers: new Set(['a-0001']), perspectives: new Set(['p']) },
+    ],
+    5,
+  );
+  assert.match(report, /a-0001：2 件/);
+  assert.match(report, /p：https:\/\/public\.test\/doc（HTTP 410）/);
+  assert.doesNotMatch(report, /secret\.test/);
 });
