@@ -132,3 +132,30 @@ test('メンションで読み取った依頼を、ワークフローの呼び�
   assert.doesNotMatch(mentionPlan({ kind: 'unknown', reason: '@someone に聞いて' }, ctx).message, /@someone/);
   assert.equal(mentionPlan(null, ctx).ok, false);
 });
+
+test('メンションで依頼したお題作りの結果を、IDとリンクだけで報告する', async () => {
+  const { notifyMessage } = await import('../scripts/lib/notify.mjs');
+  const base = {
+    problemUrl: (id) => `https://me.github.io/review-drill/problems/${id}/`,
+    runUrl: 'https://github.com/me/review-drill/actions/runs/1',
+    ownRepo: 'me/review-drill',
+  };
+  const ok = notifyMessage({
+    ...base,
+    ids: ['orig-0004', 'orig-0005'],
+    prs: { 'orig-0004': 'https://github.com/me/review-drill/pull/50', 'orig-0005': null },
+    results: { generate: 'success', verify: 'success', publish: 'success' },
+  });
+  assert.match(ok, /お題ができました/);
+  assert.match(ok, /orig-0004：\[問題ページ\]\(https:\/\/me\.github\.io\/review-drill\/problems\/orig-0004\/\)、\[練習用のPR\]\(https:\/\/github\.com\/me\/review-drill\/pull\/50\)/);
+  assert.match(ok, /orig-0005：\[問題ページ\]\([^)]+\)$/m);
+  assert.match(ok, /actions\/runs\/1/);
+
+  const ng = notifyMessage({ ...base, ids: [], prs: {}, results: { generate: 'success', verify: 'failure', publish: 'skipped' } });
+  assert.match(ng, /お題を作れませんでした/);
+  assert.match(ng, /verify：failure、publish：skipped/);
+  assert.doesNotMatch(ng, /generate/);
+
+  // 元の PR への参照があれば報告しない
+  assert.throws(() => notifyMessage({ ...base, ids: ['x'], prs: { x: 'https://github.com/other/repo/pull/1' }, results: {} }));
+});
