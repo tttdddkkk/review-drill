@@ -96,3 +96,39 @@ test('検索結果に次のページがあるかは、件数と5ページの上�
   assert.equal(hasMorePages(5, 1000), false);
   assert.equal(hasMorePages(1, 0), false);
 });
+
+test('メンションで読み取った依頼を、ワークフローの呼び出しに直す', async () => {
+  const { mentionPlan } = await import('../scripts/lib/mention.mjs');
+  const ctx = {
+    config: { repos: ['vitejs/vite', 'vuejs/core'], count: 1, originals: { techs: ['Vue 3', 'React'] } },
+    problems: [],
+    perspectives: [{ slug: 'a11y-general', examples: [] }],
+    ownRepo: 'me/review-drill',
+    runsUrl: (w) => `https://github.com/me/review-drill/actions/workflows/${w}`,
+  };
+  const oss = mentionPlan({ kind: 'oss', repo: 'vitejs/vite', perspective: 'a11y-general', count: '1' }, ctx);
+  assert.equal(oss.ok, true);
+  assert.equal(oss.workflow, 'make-problem.yml');
+  assert.deepEqual(oss.inputs, { repo: 'vitejs/vite', perspective: 'a11y-general', count: '1' });
+  assert.match(oss.message, /actions\/workflows\/make-problem\.yml/);
+
+  const orig = mentionPlan({ kind: 'original', mode: 'spec', tech: 'Vue 3' }, ctx);
+  assert.equal(orig.ok, true);
+  assert.equal(orig.workflow, 'make-original.yml');
+  assert.deepEqual(orig.inputs, { mode: 'spec', tech: 'Vue 3', perspective: 'auto', count: 'auto' });
+
+  // 手動実行と同じ検証で止める
+  assert.match(mentionPlan({ kind: 'oss', perspective: 'nothing' }, ctx).message, /観点図鑑にありません/);
+  assert.match(mentionPlan({ kind: 'oss', count: '9' }, ctx).message, /count は/);
+  // OSS のお題にモードは指定できない
+  assert.equal(mentionPlan({ kind: 'oss', mode: 'spec' }, ctx).ok, false);
+  // 改行や記号を入力に入れない
+  assert.equal(mentionPlan({ kind: 'original', tech: 'Vue\n3' }, ctx).ok, false);
+  assert.equal(mentionPlan({ kind: 'original', tech: '$(rm -rf /)' }, ctx).ok, false);
+  // 返信に元の PR への参照を書かない
+  assert.equal(mentionPlan({ kind: 'original', tech: 'vuejs/core#123' }, ctx).ok, false);
+  // 読み取れなかった理由は、メンションを含むときは書かない
+  assert.match(mentionPlan({ kind: 'unknown', reason: '数が分かりません' }, ctx).message, /数が分かりません/);
+  assert.doesNotMatch(mentionPlan({ kind: 'unknown', reason: '@someone に聞いて' }, ctx).message, /@someone/);
+  assert.equal(mentionPlan(null, ctx).ok, false);
+});

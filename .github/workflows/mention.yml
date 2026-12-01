@@ -1,0 +1,142 @@
+# @claude のメンションでの依頼（SPEC 7「依頼の経路」）
+#
+# Issue のコメントで `@claude Viteのa11yで1問` のように頼むと、手動実行と同じワークフロー
+# （お題を作る / オリジナルのお題を作る）を、読み取った入力で呼び出す。
+#
+# parse:    Claude がコメントの文章から依頼を読み取る。GitHub への書き込み権限は持たせない
+# check:    読み取った依頼を、手動実行と同じ検証で確かめる。Claude が触れていないチェックアウトで動かす
+#           （parse のジョブでは Claude がファイルを書けるので、検証のスクリプトを同じ場所で動かさない）
+# dispatch: 確かめた入力でワークフローを呼び出し、コメントに返信する。Claude は使わない
+#
+# 必要なシークレット
+#   CLAUDE_CODE_OAUTH_TOKEN  claude setup-token で発行したトークン
+name: メンションでの依頼
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  parse:
+    # Issue（PR ではない）へのコメントで、@claude を含み、書き込み権限を持つ人が書いたものだけ
+    if: >-
+      !github.event.issue.pull_request &&
+      contains(github.event.comment.body, '@claude') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      request: ${{ steps.request.outputs.request }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+
+      # コメントの本文は、指示文に埋め込まずファイルで渡す
+      - name: 依頼の文章を置く
+        env:
+          BODY: ${{ github.event.comment.body }}
+        run: |
+          mkdir -p .work
+          printf '%s\n' "$BODY" > .work/mention.txt
+
+      - name: Claude が依頼を読み取る
+        id: claude
+        # 失敗しても、読み取れなかったことを返信する
+        continue-on-error: true
+        uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: |
+            `.github/prompts/parse-mention.md` を読み、その手順に従って依頼を読み取ってください。
+          claude_args: |
+            --max-turns 15
+            --permission-mode default
+            --allowedTools "Read,Write,Glob,Grep"
+
+      - name: 結果を表示する
+        if: always()
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          {
+            echo '## Claude の実行（依頼を読み取る）'
+            node scripts/report-run.mjs "$EXECUTION_FILE"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # 中身は次のジョブで確かめる。ここでは JSON として読めるときだけ1行にして渡す
+      - name: 読み取った依頼を渡す
+        id: request
+        run: |
+          request=$(node -e 'try { const s = JSON.stringify(JSON.parse(require("fs").readFileSync(".work/mention.json", "utf8"))); console.log(s.length <= 2000 ? s : "null") } catch { console.log("null") }')
+          echo "request=$request" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: parse
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - name: 依頼を確かめる
+        id: plan
+        env:
+          REQUEST: ${{ needs.parse.outputs.request }}
+        run: |
+          mkdir -p .work
+          printf '%s' "${REQUEST:-null}" > .work/mention.json
+          node scripts/mention.mjs
+          echo "plan=$(node -p 'JSON.stringify(require("./.work/mention-plan.json"))')" >> "$GITHUB_OUTPUT"
+
+  dispatch:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      issues: write
+    steps:
+      - name: ワークフローを呼び出す
+        id: call
+        if: fromJSON(needs.check.outputs.plan).ok
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW: ${{ fromJSON(needs.check.outputs.plan).workflow }}
+          INPUTS: ${{ toJSON(fromJSON(needs.check.outputs.plan).inputs) }}
+        run: |
+          jq -n --argjson inputs "$INPUTS" '{ref: "main", inputs: $inputs}' \
+            | gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW/dispatches" --input -
+
+      - name: コメントに返信する
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          MESSAGE: ${{ fromJSON(needs.check.outputs.plan).message }}
+          CALL: ${{ steps.call.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$CALL" = 'failure' ]; then
+            MESSAGE="依頼は読み取れましたが、ワークフローを呼び出せませんでした。${RUN_URL}"
+          fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -f body="$MESSAGE"
