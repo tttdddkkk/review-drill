@@ -28,6 +28,8 @@ const yearMonth = z
 export const problemSchema = z.object({
   id: slug,
   mode: z.enum(['normal', 'spec']),
+  // 仕様照合モードの形式（SPEC 5「仕様照合モードの形式」）。書いていなければ仕様書と実装（spec-impl）
+  format: z.enum(['spec-impl', 'spec-only', 'docs', 'docs-impl']).optional(),
   source: z.union([
     // OSS のお題：元のPRの情報だけを持ち、差分はビルド時に GitHub API から取得する
     z.object({
@@ -60,8 +62,12 @@ export const answerItemSchema = z.object({
   // 差分上の行番号（null ならファイル全体への指摘）。side が RIGHT なら変更後、LEFT なら変更前（削除行）の行番号
   line: z.number().int().positive().nullable(),
   side: z.enum(['RIGHT', 'LEFT']).default('RIGHT'),
-  // 仕様照合モードで、指摘が対応する仕様の文の番号（練習画面の S1, S2… の数字）
-  spec_ref: z.number().int().positive().nullable().default(null),
+  // 仕様照合モードで、指摘が対応する仕様の文。文書が1つなら文の番号（練習画面の S1, S2… の数字）、
+  // 文書が複数なら文書の記号と番号（"A3"、"B2"）
+  spec_ref: z
+    .union([z.number().int().positive(), z.string().regex(/^[A-Z][1-9]\d*$/, '文書の記号と番号（A3 など）で書く')])
+    .nullable()
+    .default(null),
   perspective: slug,
   note: z.string().min(1),
   docs: z.array(docLinkSchema).default([]),

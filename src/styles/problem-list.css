@@ -92,6 +92,10 @@
   color: var(--answer-border);
   border-color: var(--answer-border);
 }
+.problem-table .col-mode .format {
+  display: block;
+  font-size: 0.75rem;
+}
 @media (prefers-color-scheme: dark) {
   .problem-table .col-size .add {
     color: #3fb950;

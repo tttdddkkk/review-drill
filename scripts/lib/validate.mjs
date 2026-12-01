@@ -6,7 +6,7 @@ import { problemSchema, perspectiveSchema } from '../../src/lib/schema.mjs';
 import { paths } from '../../src/lib/paths.mjs';
 import { readAnswer, checkAnswer } from '../../src/lib/answers.mjs';
 import { loadProblemDiff, parseDiff } from '../../src/lib/diff.mjs';
-import { splitSpec } from '../../src/lib/spec.mjs';
+import { splitDocs, formatOf, FORMATS } from '../../src/lib/spec.mjs';
 import { findMentions } from '../../src/lib/mentions.mjs';
 import { checkLink } from './links.mjs';
 
@@ -42,15 +42,23 @@ export async function validateAnswerFile(answerPath, { links = false, requirePer
   const perspectives = await readPerspectives();
   const slugs = perspectives.map((p) => p.slug);
   const files = parseDiff(await loadProblemDiff(problem));
-  const specCount = problem.mode === 'spec' ? splitSpec(md.body).length : 0;
+  const docs = splitDocs(problem, md.body);
+  const sentenceCount = docs.reduce((n, d) => n + d.sentences.length, 0);
 
   const categories = Object.fromEntries(perspectives.map((p) => [p.slug, p.category]));
-  const errors = checkAnswer(answer, { id: problem.id, mode: problem.mode, files, perspectiveSlugs: slugs, specCount, categories });
+  const errors = checkAnswer(answer, { id: problem.id, mode: problem.mode, files, perspectiveSlugs: slugs, docs, categories });
   for (const slug of problem.perspectives) {
     if (!slugs.includes(slug)) errors.push(`${problemPath}: perspectives の ${slug} が観点図鑑にありません`);
   }
   if (requirePerspectives && problem.perspectives.length === 0) errors.push(`${problemPath}: perspectives が空です`);
-  if (problem.mode === 'spec' && specCount === 0) errors.push(`${problemPath}: 仕様照合モードなのに仕様が書かれていません`);
+  if (problem.mode === 'spec' && sentenceCount === 0) errors.push(`${problemPath}: 仕様照合モードなのに仕様が書かれていません`);
+  if (problem.mode !== 'spec' && problem.format) errors.push(`${problemPath}: format は仕様照合モードのお題でだけ書けます`);
+  if (formatOf(problem) && FORMATS[formatOf(problem)].multi && docs.length < 2) {
+    errors.push(`${problemPath}: 複数の設計書の形式なのに、文書（# の見出し）が ${docs.length} つしかありません`);
+  }
+  if (formatOf(problem) && FORMATS[formatOf(problem)].code && files.length === 0) {
+    errors.push(`${problemPath}: 実装のある形式なのに、差分がありません`);
+  }
   const mentions = findMentions(md.body);
   if (mentions.length) errors.push(`${problemPath}: 本文にメンションがあります（${mentions.join(', ')}）`);
 

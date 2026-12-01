@@ -1,0 +1,7 @@
+{
+  "id": "orig-0002",
+  "items": [
+    { "file": null, "line": null, "spec_ref": "A2", "perspective": "spec-general", "note": "画面では名前が必須なのに、APIでは任意になっている（文書間の食い違い）" },
+    { "file": null, "line": null, "spec_ref": "B3", "perspective": "spec-general", "note": "名前の文字数の上限が、画面（20文字）とAPI（30文字）で違う（文書間の食い違い）" }
+  ]
+}

@@ -2,7 +2,7 @@
 import { computed, provide, reactive } from 'vue';
 import { createStore, provideStore, hasNearbyComment } from './store';
 import DiffFile, { type DiffFileData } from './DiffFile.vue';
-import SpecPane from './SpecPane.vue';
+import SpecPane, { type SpecDoc } from './SpecPane.vue';
 import AnswerCard from './AnswerCard.vue';
 
 interface ChecklistItem {
@@ -17,7 +17,7 @@ const props = defineProps<{
   problemId: string;
   mode: 'normal' | 'spec';
   files: DiffFileData[];
-  spec: { no: number; text: string; block: number; heading: boolean }[];
+  docs: SpecDoc[];
   checklist: ChecklistItem[];
   answerUrl: string;
   hasAnswer: boolean;
@@ -61,12 +61,14 @@ async function reveal() {
       <a class="to-checklist" href="#checklist">観点チェックリストへ</a>
     </div>
     <p v-if="!s.answer" class="hint muted">
-      行番号を押すとコメントを書けます{{ mode === 'spec' ? '。仕様の文にも付けられます' : '' }}。結果は保存されません。
+      <template v-if="files.length">行番号を押すとコメントを書けます{{ mode === 'spec' ? '。仕様の文にも付けられます' : '' }}。</template>
+      <template v-else>設計書の文を押すとコメントを書けます。</template>
+      結果は保存されません。
     </p>
 
-    <div :class="mode === 'spec' ? 'split' : ''">
-      <SpecPane v-if="mode === 'spec'" :spec="spec" class="spec-pane" />
-      <div class="diff">
+    <div :class="mode === 'spec' && files.length ? 'split' : ''">
+      <SpecPane v-if="mode === 'spec'" :docs="docs" :class="files.length ? 'spec-pane' : ''" />
+      <div v-if="files.length" class="diff">
         <DiffFile v-for="f in files" :key="f.name" :file="f" />
       </div>
     </div>

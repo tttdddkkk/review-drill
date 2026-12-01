@@ -64,10 +64,17 @@ const repos = [...new Set(rows.map((r) => r.repo))].sort((a, b) => a.localeCompa
                 </td>
                 <td class="col-mode">
                   <span class:list={['badge', 'mode', r.mode]}>{MODE_LABELS[r.mode]}</span>
+                  {r.formatLabel && <span class="muted format">{r.formatLabel}</span>}
                 </td>
                 <td class="col-repo">{r.repo}</td>
                 <td class="col-size">
-                  {r.fileCount}ファイル <span class="add">+{r.add}</span> <span class="del">−{r.del}</span>
+                  {r.fileCount ? (
+                    <>
+                      {r.fileCount}ファイル <span class="add">+{r.add}</span> <span class="del">−{r.del}</span>
+                    </>
+                  ) : (
+                    <span class="muted">設計書だけ</span>
+                  )}
                 </td>
                 <td class="col-date muted">{r.created}</td>
               </tr>

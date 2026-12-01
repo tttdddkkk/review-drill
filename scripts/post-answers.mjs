@@ -16,8 +16,9 @@ import { loadProblemDiff, parseDiff } from '../src/lib/diff.mjs';
 import { readAnswer } from '../src/lib/answers.mjs';
 import { sortPerspectives } from '../src/lib/site.mjs';
 import { readMd, readPerspectives } from './lib/validate.mjs';
+import { splitDocs, specRefLabel } from '../src/lib/spec.mjs';
 import { ghJson, ghSend } from './lib/github.mjs';
-import { ANSWER_MARKER, answerComments, drillPaths, findLeaks, problemUrlOf, siteUrlOf, baseBranch } from './lib/drill.mjs';
+import { ANSWER_MARKER, SPEC_FILE, answerComments, drillPaths, findLeaks, problemUrlOf, siteUrlOf, baseBranch } from './lib/drill.mjs';
 
 const ownRepo = process.env.GITHUB_REPOSITORY;
 
@@ -43,6 +44,7 @@ async function main() {
   const problem = problemSchema.parse(md.data);
   const answer = await readAnswer(id);
   if (!answer) throw new Error(`${id} の答えがありません`);
+  const docs = splitDocs(problem, md.body);
   const perspectives = sortPerspectives(await readPerspectives());
   const bySlug = new Map(perspectives.map((p) => [p.slug, p]));
   const view = {
@@ -50,10 +52,13 @@ async function main() {
     items: answer.items.map((item) => {
       const p = bySlug.get(item.perspective);
       if (!p) throw new Error(`観点 ${item.perspective} が観点図鑑にありません`);
-      return { ...item, perspectiveTitle: p.title, lookAt: p.look_at };
+      return { ...item, perspectiveTitle: p.title, lookAt: p.look_at, specLabel: item.spec_ref === null ? null : specRefLabel(item.spec_ref, docs) };
     }),
   };
   const { base, head } = drillPaths(parseDiff(await loadProblemDiff(problem)));
+  // 以前の練習用のPRは、仕様を DRILL_SPEC.md に置いていた。そのファイルがあれば、仕様の文への指摘をその行に付ける
+  const prFiles = await ghJson(['api', '--paginate', '--slurp', `repos/${ownRepo}/pulls/${number}/files?per_page=100`]);
+  const specFile = prFiles.flat().some((f) => f.filename === SPEC_FILE);
 
   const { inline, summary } = answerComments(view, {
     mode: problem.mode,
@@ -61,6 +66,7 @@ async function main() {
     perspectiveUrl: (slug) => siteUrlOf(ownRepo, `perspectives/${slug}/`),
     checklist: perspectives,
     placed: [...new Set([...base, ...head])],
+    specFile,
   });
 
   // 投稿する前に、元のPR・Issueへの参照とメンションがないことを確かめる（SPEC 8）

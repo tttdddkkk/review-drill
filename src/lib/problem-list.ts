@@ -2,6 +2,7 @@
 // 出すのは答えのヒントにならない情報だけ（観点は答えの一部なので出さない）。
 import { getProblems, getFiles, getAnswer } from './problems';
 import { sourceLabel } from './schema.mjs';
+import { formatOf, FORMATS } from './spec.mjs';
 
 export const MODE_LABELS = { normal: '通常', spec: '仕様照合' } as const;
 export const MODES = ['normal', 'spec'] as const;
@@ -32,6 +33,8 @@ export async function getProblemRows() {
       return {
         id: p.id,
         mode: p.data.mode,
+        // 仕様照合モードの形式（仕様書と実装、複数の設計書 など）
+        formatLabel: formatOf(p.data) ? FORMATS[formatOf(p.data)!].label : null,
         repo: sourceLabel(p.data.source),
         created: fmt(p.data.created),
         fileCount: files.length,

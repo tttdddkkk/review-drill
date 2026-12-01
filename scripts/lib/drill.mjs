@@ -2,6 +2,7 @@
 // GitHub API の応答を受け取って判断・整形するだけの関数にして、テストできるようにしている。
 import { findSourceRefs } from './guard.mjs';
 import { findMentions } from '../../src/lib/mentions.mjs';
+import { numberedDocs, parseSpecRef, formatOf, FORMATS, hasCode } from '../../src/lib/spec.mjs';
 
 /** 転載を認めるライセンス（SPDX ID） */
 export const PERMISSIVE_LICENSES = ['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', '0BSD'];
@@ -11,7 +12,10 @@ export const baseBranch = (id) => `drill-base/${id}`;
 export const headBranch = (id) => `drill/${id}`;
 /** 練習用ブランチのライセンス表示などの置き場所（元のファイルとぶつからない名前） */
 export const META_DIR = '_review-drill';
-/** 仕様照合モードの仕様のファイル。1行1文で、行番号が S の番号と同じになる */
+/**
+ * 以前の練習用のPRで、仕様照合モードの仕様を置いていたファイル（1行1文で、行番号が S の番号と同じ）。
+ * 今は仕様を PR の本文に書く（ADR 0015）。このファイルがある PR にだけ、仕様の文への行コメントを付ける
+ */
 export const SPEC_FILE = 'DRILL_SPEC.md';
 /** 答え合わせのコメントに付ける目印。2回目の答え合わせを防ぐ */
 export const ANSWER_MARKER = '<!-- review-drill:answers -->';
@@ -64,42 +68,53 @@ export function fileTextsFromDiff(files) {
   return { base, head };
 }
 
-/** 仕様照合モードの仕様のファイル。n 行目が Sn */
-export function specFileText(sentences) {
-  return sentences.map((s) => `S${s.no} ${s.heading ? '■ ' : ''}${s.text}`).join('\n') + '\n';
-}
-
-const MODE_LABEL = { normal: '通常モード', spec: '仕様照合モード' };
+const modeLabel = (problem) =>
+  problem.mode === 'spec' ? `仕様照合モード・${FORMATS[formatOf(problem)].label}` : '通常モード';
 
 export function prTitle(problem) {
-  return `練習 ${problem.id}（${MODE_LABEL[problem.mode]}）`;
+  return `練習 ${problem.id}（${modeLabel(problem)}）`;
 }
 
-/** 練習用のPRの本文。想定される観点や元のPRのURLは書かない */
-export function prBody(problem, { siteUrl, excluded }) {
+/**
+ * 練習用のPRの本文。想定される観点や元のPRのURLは書かない。
+ * 仕様照合モードでは、文書（仕様書・設計書）を番号付きの文にして本文に載せる（ADR 0015）
+ * @param {{ siteUrl: string, excluded: string[], docs?: ReturnType<typeof import('../../src/lib/spec.mjs').splitDocs> }} ctx
+ */
+export function prBody(problem, { siteUrl, excluded, docs = [] }) {
+  const code = hasCode(problem);
   const lines = [
-    `お題 **${problem.id}**（${MODE_LABEL[problem.mode]}）のレビュー練習用のPRです。マージしません。`,
+    `お題 **${problem.id}**（${modeLabel(problem)}）のレビュー練習用のPRです。マージしません。`,
     '',
     '## やり方',
     '',
-    '1. 「Files changed」で差分を読み、気になった行にレビューコメントを書いて、レビューを提出する',
   ];
-  if (problem.mode === 'spec') {
-    lines.push(`   - 仕様は \`${SPEC_FILE}\` にあります（1行1文。仕様の文にもコメントを付けられます）`);
+  if (code) {
+    lines.push('1. 「Files changed」で差分を読み、気になった行にレビューコメントを書いて、レビューを提出する');
+    if (problem.mode === 'spec') {
+      lines.push('   - 仕様（設計書）はこの本文の下にあります。仕様の文への指摘は、番号（`S3`、`A2` など）を引いて、レビューの本文か行コメントに書く');
+    }
+  } else {
+    lines.push(
+      '1. この本文の下の設計書を読み、指摘を、番号（`S3`、`A2` など）を引いてこのPRへのコメントかレビューの本文に書く',
+      '   - コードの変更はありません（設計書だけのお題）',
+    );
   }
   lines.push(
-    '2. このPRに `/答え合わせ` とコメントすると、実際の指摘が同じ行に付く',
+    `2. このPRに \`/答え合わせ\` とコメントすると、実際の指摘が${code ? '同じ行に' : 'コメントで'}付く`,
     '3. 終わったらPRを閉じる',
     '',
     `公開サイトの同じお題：${siteUrl}`,
   );
+  if (problem.mode === 'spec' && docs.length) {
+    lines.push('', docs.length > 1 ? '## 設計書' : '## 仕様', '', numberedDocs(docs).trimEnd());
+  }
   if (excluded.length) {
     lines.push('', `次のファイルは、このPRには置いていません（公開サイトでは見られます）：${excluded.map((p) => `\`${p}\``).join('、')}`);
   }
   lines.push(
     '',
     problem.source.kind === 'original'
-      ? 'ファイルは、練習のために Claude が問題を仕込んで書いたオリジナルのコードです。'
+      ? `${code ? 'ファイル' : '設計書'}は、練習のために Claude が問題を仕込んで書いたオリジナルのものです。`
       : `ファイルは元のリポジトリのライセンスに従います（\`${META_DIR}/\` を参照）。`,
   );
   return lines.join('\n') + '\n';
@@ -134,7 +149,7 @@ function docsLines(item) {
 
 function itemBody(item) {
   const lines = [`**実際の指摘**（観点：${item.perspectiveTitle}）`, '', item.note, '', `> 見るところ：${item.lookAt}`];
-  if (item.spec_ref !== null && item.file !== null) lines.push('', `仕様 S${item.spec_ref} に対応する指摘です。`);
+  if (item.specLabel && item.file !== null) lines.push('', `${item.specLabel} に対応する指摘です。`);
   const docs = docsLines(item);
   if (docs.length) lines.push('', ...docs);
   return lines.join('\n');
@@ -142,21 +157,26 @@ function itemBody(item) {
 
 /**
  * 答え合わせで付けるコメント。
- * @param {{ items: object[], perspectives: string[] }} answer getAnswer と同じ形（perspectiveTitle などを足したもの）
- * @param {{ mode: string, siteUrl: string, perspectiveUrl: (slug: string) => string, checklist: { slug: string, title: string, look_at: string }[], placed: string[] }} ctx
- *   placed は練習用ブランチに置いたファイルのパス（drillPaths の base と head）
+ * @param {{ items: object[], perspectives: string[] }} answer getAnswer と同じ形（perspectiveTitle と specLabel を足したもの）
+ * @param {{ mode: string, siteUrl: string, perspectiveUrl: (slug: string) => string, checklist: { slug: string, title: string, look_at: string }[], placed: string[], specFile?: boolean }} ctx
+ *   placed は練習用ブランチに置いたファイルのパス（drillPaths の base と head）。
+ *   specFile は、PR に以前の形の仕様のファイル（DRILL_SPEC.md）があるか。あれば仕様の文への指摘をその行に付ける
  * @returns {{ inline: { path: string, line?: number, side?: string, subject_type?: string, body: string }[], summary: string }}
  */
-export function answerComments(answer, { mode, siteUrl, perspectiveUrl, checklist, placed }) {
+export function answerComments(answer, { mode, siteUrl, perspectiveUrl, checklist, placed, specFile = false }) {
   const inline = [];
   const notPlaced = [];
+  const specOnly = [];
   for (const item of answer.items) {
     const body = itemBody(item);
     if (item.file !== null && placed.includes(item.file)) {
       if (item.line === null) inline.push({ path: item.file, subject_type: 'file', body });
       else inline.push({ path: item.file, line: item.line, side: item.side, body });
-    } else if (item.spec_ref !== null && mode === 'spec') {
-      inline.push({ path: SPEC_FILE, line: item.spec_ref, side: 'RIGHT', body });
+    } else if (item.spec_ref !== null && mode === 'spec' && item.file === null) {
+      const ref = parseSpecRef(item.spec_ref);
+      if (specFile && ref?.key === 'S') inline.push({ path: SPEC_FILE, line: ref.no, side: 'RIGHT', body });
+      // 仕様（設計書）は PR の本文にあるので、まとめのコメントに書く
+      else specOnly.push(item);
     } else {
       // 練習用ブランチに置いていないファイル（.github/ など）への指摘
       notPlaced.push(item);
@@ -166,11 +186,14 @@ export function answerComments(answer, { mode, siteUrl, perspectiveUrl, checklis
   const expected = new Set([...answer.perspectives, ...answer.items.map((i) => i.perspective)]);
   const lines = [ANSWER_MARKER, `## 答え合わせ（実際の指摘 ${answer.items.length} 件）`, ''];
   answer.items.forEach((item, i) => {
-    const place = [item.file && (item.line === null ? item.file : `${item.file}:${item.line}${item.side === 'LEFT' ? '（変更前）' : ''}`), item.spec_ref !== null && `仕様 S${item.spec_ref}`]
+    const place = [item.file && (item.line === null ? item.file : `${item.file}:${item.line}${item.side === 'LEFT' ? '（変更前）' : ''}`), item.specLabel]
       .filter(Boolean)
       .join(' ・ ');
     lines.push(`${i + 1}. **${item.perspectiveTitle}**（\`${place}\`）：${item.note}`);
   });
+  if (specOnly.length) {
+    lines.push('', '仕様（設計書）の文への指摘は、本文の番号で示しています。行コメントにはしていません。');
+  }
   if (notPlaced.length) {
     lines.push('', 'このPRに置いていないファイルへの指摘は、行コメントにしていません。上の一覧と公開サイトで確かめてください。');
   }

@@ -33,7 +33,7 @@ export function mentionPlan(parsed, ctx) {
   if (p.kind === 'unknown') return fail(typeof p.reason === 'string' && REASON.test(p.reason) ? p.reason : '依頼の内容を読み取れませんでした');
   if (p.kind !== 'oss' && p.kind !== 'original') return fail('OSS のお題かオリジナルのお題かを読み取れませんでした');
 
-  const keys = p.kind === 'oss' ? ['repo', 'perspective', 'count'] : ['mode', 'tech', 'perspective', 'count'];
+  const keys = p.kind === 'oss' ? ['repo', 'perspective', 'count'] : ['mode', 'format', 'tech', 'perspective', 'count'];
   /** @type {Record<string, string>} */
   const inputs = {};
   for (const k of keys) {
@@ -51,11 +51,13 @@ export function mentionPlan(parsed, ctx) {
   }
 
   const workflow = p.kind === 'oss' ? 'make-problem.yml' : 'make-original.yml';
-  const label = { repo: 'リポジトリ', mode: 'モード', tech: '技術', perspective: '観点', count: '問題の数' };
+  const label = { repo: 'リポジトリ', mode: 'モード', format: '形式', tech: '技術', count: '問題の数' };
   const message = [
     `「${p.kind === 'oss' ? 'お題を作る' : 'オリジナルのお題を作る'}」を、次の内容で実行しました（auto は初期値）。`,
     '',
-    ...keys.map((k) => `- ${label[k]}：${inputs[k]}`),
+    // 観点は答えの手がかりになるので、返信に書かない（指定したかどうかだけ書く）
+    ...keys.filter((k) => k !== 'perspective').map((k) => `- ${label[k]}：${inputs[k]}`),
+    ...(inputs.perspective !== AUTO ? ['- 観点：指定あり（返信には書きません）'] : []),
     '',
     `進み具合：${ctx.runsUrl(workflow)}`,
     '',
