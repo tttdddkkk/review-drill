@@ -125,8 +125,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           WORKFLOW: ${{ fromJSON(needs.check.outputs.plan).workflow }}
           INPUTS: ${{ toJSON(fromJSON(needs.check.outputs.plan).inputs) }}
+          # 終わったら、呼び出したワークフローがこの Issue に結果を報告する
+          ISSUE: ${{ github.event.issue.number }}
         run: |
-          jq -n --argjson inputs "$INPUTS" '{ref: "main", inputs: $inputs}' \
+          jq -n --argjson inputs "$INPUTS" --arg issue "$ISSUE" '{ref: "main", inputs: ($inputs + {issue: $issue})}' \
             | gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW/dispatches" --input -
 
       - name: コメントに返信する

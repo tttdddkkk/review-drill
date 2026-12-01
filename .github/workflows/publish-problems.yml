@@ -17,6 +17,10 @@ on:
     secrets:
       DRILL_DEPLOY_KEY:
         required: true
+    outputs:
+      ids:
+        description: '公開したお題の ID（空白区切り）'
+        value: ${{ jobs.publish.outputs.ids }}
 
 permissions: {}
 
@@ -28,6 +32,8 @@ jobs:
       contents: read
       # 練習用のPRを作る
       pull-requests: write
+    outputs:
+      ids: ${{ steps.check.outputs.ids }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

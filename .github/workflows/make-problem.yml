@@ -21,6 +21,9 @@ on:
       count:
         description: '作る問題の数（1〜5）。auto なら config.yml の count'
         default: auto
+      issue:
+        description: 'メンションで依頼したときの Issue の番号（mention.yml が入れる）。終わったらこの Issue に結果を報告する。手動実行では空のまま'
+        default: ''
 
 # 同時に動かすと、問題のIDや main への push がぶつかる（オリジナルのお題のワークフローとも共通）
 concurrency:
@@ -149,3 +152,32 @@ jobs:
       artifact: oss-final
     secrets:
       DRILL_DEPLOY_KEY: ${{ secrets.DRILL_DEPLOY_KEY }}
+
+  # メンションでの依頼（mention.yml）から呼ばれたときだけ、依頼した Issue に結果を報告する。
+  # お題の ID とリンクだけを書く（答えの手がかりになる観点や指摘の数は書かない）
+  notify:
+    needs: [generate, verify, publish]
+    if: always() && inputs.issue != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - name: Issue に報告する
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ inputs.issue }}
+          IDS: ${{ needs.publish.outputs.ids }}
+          RESULTS: '{"generate":"${{ needs.generate.result }}","verify":"${{ needs.verify.result }}","publish":"${{ needs.publish.result }}"}'
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/notify-issue.mjs "$ISSUE"

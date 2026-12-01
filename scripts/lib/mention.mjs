@@ -58,6 +58,8 @@ export function mentionPlan(parsed, ctx) {
     ...keys.map((k) => `- ${label[k]}：${inputs[k]}`),
     '',
     `進み具合：${ctx.runsUrl(workflow)}`,
+    '',
+    '終わったら、この Issue に結果を報告します。',
   ].join('\n');
   // 元の OSS の PR・Issue への参照を書かない（SPEC 8）
   if (findSourceRefs(message, ctx.ownRepo).length) return fail('依頼に元の PR や Issue への参照が含まれています');
