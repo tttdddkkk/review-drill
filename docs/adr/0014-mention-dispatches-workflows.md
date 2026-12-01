@@ -9,7 +9,7 @@
 
 ## 決定
 
-- Issue のコメントの `@claude` に、書き込み権限を持つ人のコメントだけ反応する。PR へのコメントには反応しない
+- Issue を立てたときの本文と、Issue へのコメントの `@claude` に、書き込み権限を持つ人が書いたものだけ反応する。PR へのコメントには反応しない
 - ジョブを3つに分ける
   - parse：Claude が文章から依頼を読み取り、決まった形の JSON にする。GitHub への書き込み権限は持たせない
   - check：Claude が触れていないチェックアウトで、手動実行と同じ検証（`resolveRequest` / `resolveOriginalRequest`）を通す
