@@ -1,0 +1,10 @@
+{
+  "id": "orig-0006",
+  "items": [
+    { "file": null, "line": null, "side": "RIGHT", "spec_ref": "B5", "perspective": "spec-cross-doc-mismatch", "note": "A6 では利用時間は30分単位で最短30分なのに、B5 では15分以上の整数を受け付けることになっていて食い違う。", "docs": [] },
+    { "file": null, "line": null, "side": "RIGHT", "spec_ref": "B8", "perspective": "spec-cross-doc-mismatch", "note": "C4 のメッセージ一覧のエラーコードは ROOM_CONFLICT で、B8 の ROOM_ALREADY_BOOKED と食い違う。", "docs": [] },
+    { "file": null, "line": null, "side": "RIGHT", "spec_ref": "A9", "perspective": "spec-undefined-case", "note": "予約が5件を超えるときのエラー（ステータスコードとエラーコード、メッセージ）が I/F 定義書にもメッセージ一覧にもなく、キャンセル済みや終了済みの予約を件数に含めるかも決まっていない。", "docs": [] },
+    { "file": null, "line": null, "side": "RIGHT", "spec_ref": "B12", "perspective": "spec-undefined-case", "note": "予約した本人以外がキャンセルしたときの403で返すエラーコードが B12 にない。B8・B9 はコードを明記していて、C8 に FORBIDDEN_OPERATION があるのに、どれを返すか決まっていない。", "docs": [] },
+    { "file": null, "line": null, "side": "RIGHT", "spec_ref": "B3", "perspective": "spec-undefined-case", "note": "存在しない roomId を指定したときのステータスコードとエラーコードが I/F 定義書にない。C10 に ROOM_NOT_FOUND はあるが、使う場面が書かれておらず、400 INVALID_REQUEST との区別も決まっていない。", "docs": [] }
+  ]
+}
