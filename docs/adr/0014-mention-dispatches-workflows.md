@@ -27,3 +27,4 @@
 
 - 呼び出されたワークフローの実行は、手動実行と同じく Actions のタブに並ぶ。返信には個々の実行ではなく、ワークフローの実行一覧へのリンクを書く
 - 依頼1回につき、読み取りのために Claude の実行が1回増える
+- 呼び出されたワークフローは github-actions（bot）が起こした実行になる。claude-code-action は既定で bot が起こした実行を止めるので、お題を作るワークフローの Claude のステップに `allowed_bots: github-actions` を入れる。github-actions として `workflow_dispatch` を呼べるのは、このリポジトリの中で `actions: write` を持つワークフロー（`mention.yml` だけ）なので、許す範囲はそこに限られる

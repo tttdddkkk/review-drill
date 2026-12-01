@@ -70,6 +70,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # メンションでの依頼（mention.yml）は github-actions として呼び出すので、それだけを許す
+          allowed_bots: github-actions
           # Claude アプリのトークンではなく、このジョブの読み取り専用トークンを使う
           github_token: ${{ github.token }}
           prompt: |
