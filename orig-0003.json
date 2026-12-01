@@ -1,0 +1,8 @@
+{
+  "id": "orig-0003",
+  "items": [
+    { "file": "src/NicknameForm.tsx", "line": 38, "side": "RIGHT", "spec_ref": 4, "perspective": "spec-ambiguity", "note": "仕様の「前後の空白を取り除いてから文字数を数える」は、数えるときだけ取り除くのか、保存する値も取り除くのかが読み取れない。実装は前者を選び、空白つきの値をそのまま送信している。", "docs": [] },
+    { "file": "src/NicknameForm.tsx", "line": 21, "side": "RIGHT", "spec_ref": 6, "perspective": "spec-general", "note": "仕様にない予約語（admin など）の拒否を勝手に足している。仕様は文字種と文字数の制限しか定めていない。", "docs": [] },
+    { "file": "src/NicknameForm.tsx", "line": 34, "side": "RIGHT", "spec_ref": 7, "perspective": "spec-general", "note": "仕様では入力欄から離れたときにもチェックするが、useForm に mode を指定しておらず、送信時にしかチェックされない。", "docs": [{ "title": "React Hook Form: useForm", "url": "https://react-hook-form.com/docs/useform", "checked": "2026-12" }] }
+  ]
+}
