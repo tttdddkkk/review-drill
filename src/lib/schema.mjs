@@ -1,6 +1,7 @@
 // データの形の定義。ビルド（content.config.ts）と取得・検証スクリプトの両方が使う。
 // フィールドの意味は SPEC.md「5. データ仕様」を参照。
 import { z } from 'astro/zod';
+import { FORMAT_KEYS } from './spec.mjs';
 
 export const CATEGORIES = /** @type {const} */ ([
   'correctness',
@@ -18,7 +19,9 @@ export const CATEGORIES = /** @type {const} */ ([
 ]);
 
 const sha = z.string().regex(/^[0-9a-f]{40}$/, '40桁のコミットSHAを書く');
-const slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'kebab-case で書く');
+/** 問題の ID と観点の slug の形（kebab-case） */
+export const ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const slug = z.string().regex(ID_PATTERN, 'kebab-case で書く');
 // 年月（2026-11）。YAML では文字列として書く
 const yearMonth = z
   .union([z.string(), z.date()])
@@ -29,7 +32,7 @@ export const problemSchema = z.object({
   id: slug,
   mode: z.enum(['normal', 'spec']),
   // 仕様照合モードの形式（SPEC 5「仕様照合モードの形式」）。書いていなければ仕様書と実装（spec-impl）
-  format: z.enum(['spec-impl', 'spec-only', 'docs', 'docs-impl']).optional(),
+  format: z.enum(/** @type {[string, ...string[]]} */ (FORMAT_KEYS)).optional(),
   source: z.union([
     // OSS のお題：元のPRの情報だけを持ち、差分はビルド時に GitHub API から取得する
     z.object({
@@ -109,6 +112,5 @@ export const configSchema = z.object({
     .default({ techs: ['TypeScript'], max_files: 3, max_changed_lines: 200, max_issues: 3 }),
 });
 
-export const isOriginal = (source) => source.kind === 'original';
 /** 一覧や問題ページに出す、お題の出どころ */
-export const sourceLabel = (source) => (isOriginal(source) ? `オリジナル（${source.tech}）` : source.repo);
+export const sourceLabel = (source) => (source.kind === 'original' ? `オリジナル（${source.tech}）` : source.repo);

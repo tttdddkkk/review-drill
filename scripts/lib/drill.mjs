@@ -2,7 +2,7 @@
 // GitHub API の応答を受け取って判断・整形するだけの関数にして、テストできるようにしている。
 import { findSourceRefs } from './guard.mjs';
 import { findMentions } from '../../src/lib/mentions.mjs';
-import { numberedDocs, parseSpecRef, formatOf, FORMATS, hasCode } from '../../src/lib/spec.mjs';
+import { numberedDocs, parseSpecRef, hasCode, modeLabel } from '../../src/lib/spec.mjs';
 
 /** 転載を認めるライセンス（SPDX ID） */
 export const PERMISSIVE_LICENSES = ['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', '0BSD'];
@@ -67,9 +67,6 @@ export function fileTextsFromDiff(files) {
   }
   return { base, head };
 }
-
-const modeLabel = (problem) =>
-  problem.mode === 'spec' ? `仕様照合モード・${FORMATS[formatOf(problem)].label}` : '通常モード';
 
 export function prTitle(problem) {
   return `練習 ${problem.id}（${modeLabel(problem)}）`;

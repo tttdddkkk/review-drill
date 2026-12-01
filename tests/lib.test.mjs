@@ -171,3 +171,21 @@ test('仕様照合モードの規則：文書が複数なら spec_ref は "A3" �
   assert.match(checkAnswer(ans([{ spec_ref: 'S1' }]), { ...ctx, docs: one }).join('\n'), /文の番号（数）/);
   assert.deepEqual(checkAnswer(ans([{ spec_ref: 1 }]), { ...ctx, docs: one }), []);
 });
+
+test('モードの表示名：仕様照合モードは形式も付ける', async () => {
+  const { modeLabel, MODE_LABELS } = await import('../src/lib/spec.mjs');
+  assert.equal(modeLabel({ mode: 'normal' }), '通常モード');
+  assert.equal(modeLabel({ mode: 'spec' }), '仕様照合モード・仕様書と実装');
+  assert.equal(modeLabel({ mode: 'spec', format: 'docs' }), '仕様照合モード・複数の設計書');
+  assert.deepEqual(MODE_LABELS, { normal: '通常', spec: '仕様照合' });
+});
+
+test('問題の ID の形と、形式の一覧', async () => {
+  const { ID_PATTERN, problemSchema } = await import('../src/lib/schema.mjs');
+  const { FORMAT_KEYS } = await import('../src/lib/spec.mjs');
+  for (const ok of ['vite-0001', 'orig-0012', 'react-spectrum-0003']) assert.ok(ID_PATTERN.test(ok), ok);
+  for (const ng of ['Vite-0001', 'vite_0001', '-vite', 'vite-', 'vite--1', '../x', '']) assert.ok(!ID_PATTERN.test(ng), ng);
+  const base = { id: 'orig-0001', mode: 'spec', source: { kind: 'original', tech: 'Vue 3' }, created: '2026-12-01' };
+  for (const format of FORMAT_KEYS) assert.ok(problemSchema.safeParse({ ...base, format }).success, format);
+  assert.ok(!problemSchema.safeParse({ ...base, format: 'other' }).success);
+});

@@ -73,7 +73,6 @@ export function parseDiff(text) {
 /** 行コメントの位置。RIGHT は変更後、LEFT は変更前の行番号（GitHub の side と同じ） */
 export const rowSide = (row) => (row.kind === 'del' ? 'LEFT' : 'RIGHT');
 export const rowLine = (row) => (row.kind === 'del' ? row.oldNo : row.newNo);
-export const lineKey = (file, side, line) => `${file}:${side}:${line}`;
 
 /** 差分の中に、その位置の行があるか */
 export function hasLine(files, file, side, line) {

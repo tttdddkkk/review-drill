@@ -3,6 +3,7 @@ import Base from '../../layouts/Base.astro';
 import PerspectiveExamples from '../../components/PerspectiveExamples.astro';
 import { getPerspectives, getProblems, type Perspective, type Problem } from '../../lib/problems';
 import { CATEGORY_LABELS } from '../../lib/site.mjs';
+import { MODE_LABELS } from '../../lib/spec.mjs';
 import { url } from '../../lib/url';
 
 export async function getStaticPaths() {
@@ -29,7 +30,7 @@ const { perspective: p, problems } = Astro.props as { perspective: Perspective; 
       <ul class="card-list">
         {problems.map((q) => (
           <li>
-            <a href={url(`/problems/${q.id}/`)}>{q.id}</a> <span class="badge">{q.data.mode === 'spec' ? '仕様照合' : '通常'}</span>
+            <a href={url(`/problems/${q.id}/`)}>{q.id}</a> <span class="badge">{MODE_LABELS[q.data.mode]}</span>
           </li>
         ))}
       </ul>

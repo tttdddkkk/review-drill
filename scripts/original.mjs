@@ -15,7 +15,7 @@ import path from 'node:path';
 import { paths } from '../src/lib/paths.mjs';
 import { problemSchema } from '../src/lib/schema.mjs';
 import { parseDiff, originalDiffFile } from '../src/lib/diff.mjs';
-import { FORMATS, splitDocs, numberedDocs } from '../src/lib/spec.mjs';
+import { splitDocs, numberedDocs, modeLabel, hasCode } from '../src/lib/spec.mjs';
 import { loadConfig } from '../src/lib/site.mjs';
 import { readMd, readPerspectives } from './lib/validate.mjs';
 import { nextId } from './lib/pr.mjs';
@@ -59,10 +59,8 @@ async function start(n) {
     path.join(paths.problems, `${id}.md`),
     originalMarkdown({ id, mode: slot.mode, format: slot.format, tech: slot.tech, created }),
   );
-  const label = slot.mode === 'spec' ? `仕様照合モード・${FORMATS[slot.format].label}` : '通常モード';
-  const code = slot.mode !== 'spec' || FORMATS[slot.format].code;
-  console.log(`問題ID: ${id}（${slot.tech}、${label}）
-${code ? `変更前のファイルを ${workDir(id)}/base/、変更後のファイルを ${workDir(id)}/head/ に、同じパスで書く` : 'コードは書かない（設計書だけの形式）'}
+  console.log(`問題ID: ${id}（${slot.tech}、${modeLabel(slot)}）
+${hasCode(slot) ? `変更前のファイルを ${workDir(id)}/base/、変更後のファイルを ${workDir(id)}/head/ に、同じパスで書く` : 'コードは書かない（設計書だけの形式）'}
 問題ファイル: ${path.join(paths.problems, `${id}.md`)}`);
 }
 
