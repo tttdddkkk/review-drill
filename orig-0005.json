@@ -1,0 +1,9 @@
+{
+  "id": "orig-0005",
+  "items": [
+    { "file": null, "line": null, "side": "RIGHT", "spec_ref": "B7", "perspective": "spec-cross-doc-mismatch", "note": "閉じるボタンの表示対象が、A5 では情報と成功だけなのに、B7 ではすべての種類になっていて食い違う。", "docs": [] },
+    { "file": null, "line": null, "side": "RIGHT", "spec_ref": "B8", "perspective": "spec-cross-doc-mismatch", "note": "アイコンを非表示にする画面幅の境界が、A8 では600px以下、B8 では480px以下になっていて食い違う。", "docs": [] },
+    { "file": null, "line": null, "side": "RIGHT", "spec_ref": "A9", "perspective": "spec-undefined-case", "note": "バナーを同時に表示できる数の上限と、上限を超えたときの扱いが決まっていない。", "docs": [] },
+    { "file": null, "line": null, "side": "RIGHT", "spec_ref": "A6", "perspective": "spec-undefined-case", "note": "警告とエラーのバナーはユーザーが閉じられないが、いつ消えるのか（原因の解消時、一定時間後など）が決まっていない。", "docs": [] }
+  ]
+}
