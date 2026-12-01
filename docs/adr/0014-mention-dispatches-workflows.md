@@ -9,7 +9,7 @@
 
 ## 決定
 
-- Issue のコメントの `@claude` に、書き込み権限を持つ人のコメントだけ反応する。PR へのコメントには反応しない
+- Issue を立てたときの本文と、Issue へのコメントの `@claude` に、書き込み権限を持つ人が書いたものだけ反応する。PR へのコメントには反応しない
 - ジョブを3つに分ける
   - parse：Claude が文章から依頼を読み取り、決まった形の JSON にする。GitHub への書き込み権限は持たせない
   - check：Claude が触れていないチェックアウトで、手動実行と同じ検証（`resolveRequest` / `resolveOriginalRequest`）を通す
@@ -27,3 +27,4 @@
 
 - 呼び出されたワークフローの実行は、手動実行と同じく Actions のタブに並ぶ。返信には個々の実行ではなく、ワークフローの実行一覧へのリンクを書く
 - 依頼1回につき、読み取りのために Claude の実行が1回増える
+- 呼び出されたワークフローは github-actions（bot）が起こした実行になる。claude-code-action は既定で bot が起こした実行を止めるので、お題を作るワークフローの Claude のステップに `allowed_bots: github-actions` を入れる。github-actions として `workflow_dispatch` を呼べるのは、このリポジトリの中で `actions: write` を持つワークフロー（`mention.yml` だけ）なので、許す範囲はそこに限られる

@@ -1,9 +1,9 @@
 # @claude のメンションでの依頼（SPEC 7「依頼の経路」）
 #
-# Issue のコメントで `@claude Viteのa11yで1問` のように頼むと、手動実行と同じワークフロー
+# Issue の本文かコメントで `@claude Viteのa11yで1問` のように頼むと、手動実行と同じワークフロー
 # （お題を作る / オリジナルのお題を作る）を、読み取った入力で呼び出す。
 #
-# parse:    Claude がコメントの文章から依頼を読み取る。GitHub への書き込み権限は持たせない
+# parse:    Claude が本文かコメントの文章から依頼を読み取る。GitHub への書き込み権限は持たせない
 # check:    読み取った依頼を、手動実行と同じ検証で確かめる。Claude が触れていないチェックアウトで動かす
 #           （parse のジョブでは Claude がファイルを書けるので、検証のスクリプトを同じ場所で動かさない）
 # dispatch: 確かめた入力でワークフローを呼び出し、コメントに返信する。Claude は使わない
@@ -13,6 +13,8 @@
 name: メンションでの依頼
 
 on:
+  issues:
+    types: [opened]
   issue_comment:
     types: [created]
 
@@ -20,11 +22,11 @@ permissions: {}
 
 jobs:
   parse:
-    # Issue（PR ではない）へのコメントで、@claude を含み、書き込み権限を持つ人が書いたものだけ
+    # Issue（PR ではない）を立てたときの本文か、Issue へのコメントで、@claude を含み、書き込み権限を持つ人が書いたものだけ
     if: >-
       !github.event.issue.pull_request &&
-      contains(github.event.comment.body, '@claude') &&
-      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+      contains(github.event.comment.body || github.event.issue.body, '@claude') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association || github.event.issue.author_association)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -41,10 +43,10 @@ jobs:
           cache: npm
       - run: npm ci
 
-      # コメントの本文は、指示文に埋め込まずファイルで渡す
+      # 依頼の文章は、指示文に埋め込まずファイルで渡す
       - name: 依頼の文章を置く
         env:
-          BODY: ${{ github.event.comment.body }}
+          BODY: ${{ github.event.comment.body || github.event.issue.body }}
         run: |
           mkdir -p .work
           printf '%s\n' "$BODY" > .work/mention.txt

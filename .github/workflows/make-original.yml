@@ -77,6 +77,8 @@ jobs:
         uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # メンションでの依頼（mention.yml）は github-actions として呼び出すので、それだけを許す
+          allowed_bots: github-actions
           github_token: ${{ github.token }}
           prompt: |
             `.github/prompts/make-original.md` を読み、その手順に従ってお題を作ってください。
