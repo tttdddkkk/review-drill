@@ -115,7 +115,15 @@ test('メンションで読み取った依頼を、ワークフローの呼び�
   const orig = mentionPlan({ kind: 'original', mode: 'spec', tech: 'Vue 3' }, ctx);
   assert.equal(orig.ok, true);
   assert.equal(orig.workflow, 'make-original.yml');
-  assert.deepEqual(orig.inputs, { mode: 'spec', tech: 'Vue 3', perspective: 'auto', count: 'auto' });
+  assert.deepEqual(orig.inputs, { mode: 'spec', format: 'auto', tech: 'Vue 3', perspective: 'auto', count: 'auto' });
+  assert.equal(mentionPlan({ kind: 'original', format: 'docs' }, ctx).inputs.format, 'docs');
+  assert.match(mentionPlan({ kind: 'original', format: 'x' }, ctx).message, /format は/);
+  // 観点は答えの手がかりになるので、返信に書かない
+  const withPerspective = mentionPlan({ kind: 'oss', perspective: 'a11y-general' }, ctx);
+  assert.equal(withPerspective.inputs.perspective, 'a11y-general');
+  assert.doesNotMatch(withPerspective.message, /a11y-general/);
+  assert.match(withPerspective.message, /観点：指定あり/);
+  assert.doesNotMatch(mentionPlan({ kind: 'oss' }, ctx).message, /観点/);
 
   // 手動実行と同じ検証で止める
   assert.match(mentionPlan({ kind: 'oss', perspective: 'nothing' }, ctx).message, /観点図鑑にありません/);

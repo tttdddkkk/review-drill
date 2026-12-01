@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { drillPaths, specFileText, prBody, prTitle, answerComments, findLeaks, isPermissive, metaReadme, ANSWER_MARKER, SPEC_FILE, problemUrlOf } from '../scripts/lib/drill.mjs';
+import { drillPaths, prBody, prTitle, answerComments, findLeaks, isPermissive, metaReadme, ANSWER_MARKER, SPEC_FILE, problemUrlOf } from '../scripts/lib/drill.mjs';
 
 const problem = (mode) => ({ id: 'vite-0001', mode, source: { repo: 'vitejs/vite', url: 'https://github.com/vitejs/vite/pull/1' }, perspectives: ['a'] });
 
@@ -26,43 +26,44 @@ test('ライセンス', () => {
   assert.match(metaReadme(problem('normal'), { spdx: 'Apache-2.0', hasNotice: true }), /NOTICE/);
 });
 
-test('仕様のファイルは n 行目が Sn', () => {
-  const text = specFileText([
-    { no: 1, text: '検索', heading: true },
-    { no: 2, text: '空なら全部返す。', heading: false },
-  ]);
-  assert.deepEqual(text.trimEnd().split('\n'), ['S1 ■ 検索', 'S2 空なら全部返す。']);
-});
+const docs = [{ key: 'S', title: '仕様', sentences: [
+  { no: 1, ref: 'S1', text: '検索', block: 1, heading: true },
+  { no: 2, ref: 'S2', text: '空なら全部返す。', block: 1, heading: false },
+] }];
 
-test('PRの本文には観点も元のPRも書かない', () => {
-  const body = prBody(problem('spec'), { siteUrl: problemUrlOf('tttdddkkk/review-drill', 'vite-0001'), excluded: ['.github/x.yml'] });
+test('PRの本文には観点も元のPRも書かない。仕様は番号付きの文にして本文に載せる', () => {
+  const body = prBody(problem('spec'), { siteUrl: problemUrlOf('tttdddkkk/review-drill', 'vite-0001'), excluded: ['.github/x.yml'], docs });
   assert.match(body, /\/答え合わせ/);
-  assert.match(body, new RegExp(SPEC_FILE));
+  assert.match(body, /## 仕様\n\n### 仕様\n\n- \*\*S1\*\* ■ 検索\n- \*\*S2\*\* 空なら全部返す。/);
+  assert.doesNotMatch(body, new RegExp(SPEC_FILE));
   assert.match(body, /https:\/\/tttdddkkk\.github\.io\/review-drill\/problems\/vite-0001\//);
   assert.doesNotMatch(body, /vitejs\/vite/);
   assert.equal(prTitle(problem('normal')), '練習 vite-0001（通常モード）');
+  assert.equal(prTitle(problem('spec')), '練習 vite-0001（仕様照合モード・仕様書と実装）');
   assert.deepEqual(findLeaks({ body, title: prTitle(problem('spec')) }, 'tttdddkkk/review-drill'), []);
 });
 
 test('答えのコメント：行・ファイル全体・仕様・置いていないファイル', () => {
-  const item = (o) => ({ file: 'src/a.ts', line: 3, side: 'RIGHT', spec_ref: null, perspective: 'a', perspectiveTitle: 'A', lookAt: '見る', note: '問題', docs: [], ...o });
+  const item = (o) => ({ file: 'src/a.ts', line: 3, side: 'RIGHT', spec_ref: null, specLabel: null, perspective: 'a', perspectiveTitle: 'A', lookAt: '見る', note: '問題', docs: [], ...o });
   const answer = {
     perspectives: ['a'],
     items: [
       item({ docs: [{ title: 'MDN', url: 'https://developer.mozilla.org/', checked: '2026-11' }] }),
       item({ line: 5, side: 'LEFT', file: 'src/gone.ts' }),
       item({ line: null }),
-      item({ file: null, line: null, spec_ref: 2, perspective: 'b' }),
+      item({ file: null, line: null, spec_ref: 2, specLabel: '仕様 S2', perspective: 'b' }),
       item({ file: '.github/workflows/ci.yml' }),
     ],
   };
-  const { inline, summary } = answerComments(answer, {
+  const ctx = {
     mode: 'spec',
     siteUrl: 'https://x.test/p/',
     perspectiveUrl: (s) => `https://x.test/perspectives/${s}/`,
     checklist: [{ slug: 'a', title: 'A', look_at: 'a' }, { slug: 'b', title: 'B', look_at: 'b' }, { slug: 'c', title: 'C', look_at: 'c' }],
     placed: ['src/a.ts', 'src/gone.ts'],
-  });
+  };
+  // 以前の練習用のPR（DRILL_SPEC.md がある）では、仕様の文への指摘をそのファイルの行に付ける
+  const { inline, summary } = answerComments(answer, { ...ctx, specFile: true });
   assert.deepEqual(inline.map(({ body, ...w }) => w), [
     { path: 'src/a.ts', line: 3, side: 'RIGHT' },
     { path: 'src/gone.ts', line: 5, side: 'LEFT' },
@@ -75,6 +76,26 @@ test('答えのコメント：行・ファイル全体・仕様・置いてい�
   assert.match(summary, /- \[ \] ★ \[A\]/);
   assert.match(summary, /- \[ \] \[C\]/);
   assert.match(summary, /行コメントにしていません/);
+  assert.match(summary, /`仕様 S2`/);
+
+  // 今の練習用のPR（仕様は本文）では、仕様の文への指摘は行コメントにせず、まとめに書く
+  const now = answerComments(answer, ctx);
+  assert.equal(now.inline.length, 3);
+  assert.match(now.summary, /本文の番号で示しています/);
+});
+
+test('設計書だけのお題のPR：コードの変更がないことと、設計書を本文に載せることを書く', () => {
+  const p = { id: 'orig-0009', mode: 'spec', format: 'docs', source: { kind: 'original', tech: 'React' } };
+  const twoDocs = [
+    { key: 'A', title: '画面設計書', sentences: [{ no: 1, ref: 'A1', text: '名前は必須。', block: 1, heading: false }] },
+    { key: 'B', title: 'I/F定義書', sentences: [{ no: 1, ref: 'B1', text: 'name は任意。', block: 1, heading: false }] },
+  ];
+  const body = prBody(p, { siteUrl: 'https://x.test/', excluded: [], docs: twoDocs });
+  assert.equal(prTitle(p), '練習 orig-0009（仕様照合モード・複数の設計書）');
+  assert.match(body, /コードの変更はありません/);
+  assert.match(body, /## 設計書\n\n### 画面設計書\n\n- \*\*A1\*\* 名前は必須。\n\n### I\/F定義書\n\n- \*\*B1\*\* name は任意。/);
+  assert.match(body, /設計書は、練習のために Claude/);
+  assert.doesNotMatch(body, /Files changed/);
 });
 
 test('投稿前の確認：元のPRへの参照とメンションを見つける', () => {

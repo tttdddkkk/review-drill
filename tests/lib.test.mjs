@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { parseDiff, hasLine } from '../src/lib/diff.mjs';
 import { highlightFiles, langOf } from '../src/lib/highlight.mjs';
-import { splitSpec } from '../src/lib/spec.mjs';
+import { splitSpec, splitDocs, specRefLabel, parseSpecRef, numberedDocs, hasCode } from '../src/lib/spec.mjs';
 import { findMentions, stripMentions } from '../src/lib/mentions.mjs';
 import { checkAnswer } from '../src/lib/answers.mjs';
 import { answerSchema } from '../src/lib/schema.mjs';
@@ -53,7 +53,7 @@ test('メンションを見つけて除く（コード・メールは残す）',
 
 test('答えの突き合わせ', () => {
   const ok = answerSchema.parse(JSON.parse(read('answers/demo-0001.json')));
-  const ctx = { id: 'demo-0001', mode: 'normal', files, perspectiveSlugs: ['async-cleanup', 'workaround-removal'], specCount: 0 };
+  const ctx = { id: 'demo-0001', mode: 'normal', files, perspectiveSlugs: ['async-cleanup', 'workaround-removal'], docs: [] };
   assert.deepEqual(checkAnswer(ok, ctx), []);
   const bad = answerSchema.parse({
     id: 'demo-0009',
@@ -92,7 +92,8 @@ test('リンクとアンカーの確認', async () => {
 test('仕様照合モードの規則：spec_ref は仕様との整合の指摘だけ、仕様とのずれの指摘が1件以上', () => {
   const files2 = parseDiff(read('diffs/1111111111111111111111111111111111111111...3333333333333333333333333333333333333333.diff'));
   const categories = { 'spec-general': 'spec', 'async-cleanup': 'async' };
-  const ctx = { id: 'demo-0002', mode: 'spec', files: files2, perspectiveSlugs: Object.keys(categories), specCount: 6, categories };
+  const docs = splitDocs({ mode: 'spec' }, read('problems/demo-0002.md').split('---').slice(2).join('---'));
+  const ctx = { id: 'demo-0002', mode: 'spec', files: files2, perspectiveSlugs: Object.keys(categories), docs, categories };
   const ok = answerSchema.parse({ id: 'demo-0002', items: [
     { file: 'src/search.ts', line: 3, spec_ref: 3, perspective: 'spec-general', note: 'x' },
     { file: 'src/search.ts', line: 1, perspective: 'async-cleanup', note: 'y' },
@@ -132,4 +133,41 @@ test('切れたリンクの報告に、答えのURLを書かない', () => {
   assert.match(report, /a-0001：2 件/);
   assert.match(report, /p：https:\/\/public\.test\/doc（HTTP 410）/);
   assert.doesNotMatch(report, /secret\.test/);
+});
+
+test('仕様照合モードの文書：形式ごとに、文書と番号の付け方が決まる', () => {
+  // 形式を書いていない以前のお題は、仕様書と実装。文書は1つで S1, S2…
+  const one = splitDocs({ mode: 'spec' }, '検索語は空白を除く。\n空なら全部返す。');
+  assert.deepEqual(one.map((d) => [d.key, d.title, d.sentences.map((s) => s.ref)]), [['S', '仕様', ['S1', 'S2']]]);
+  assert.deepEqual(splitDocs({ mode: 'normal' }, 'x'), []);
+  // 複数の設計書は、# の見出しで文書を区切り、A, B… の記号を付ける。見出しの前の文は数えない
+  const body = '<!-- メモ -->\n# 画面設計書\n\n名前は必須。\n## 入力\n名前は20文字まで。\n\n# I/F定義書\nname は任意。\n';
+  const multi = splitDocs({ mode: 'spec', format: 'docs' }, body);
+  assert.deepEqual(multi.map((d) => [d.key, d.title, d.sentences.map((s) => s.ref)]), [
+    ['A', '画面設計書', ['A1', 'A2', 'A3']],
+    ['B', 'I/F定義書', ['B1']],
+  ]);
+  assert.equal(specRefLabel('B1', multi), 'I/F定義書 B1');
+  assert.equal(specRefLabel(2, one), '仕様 S2');
+  assert.deepEqual(parseSpecRef('A12'), { key: 'A', no: 12 });
+  assert.equal(parseSpecRef('a1'), null);
+  assert.match(numberedDocs(multi), /### I\/F定義書\n\n- \*\*B1\*\* name は任意。/);
+  assert.ok(hasCode({ mode: 'normal' }) && hasCode({ mode: 'spec' }) && hasCode({ mode: 'spec', format: 'docs-impl' }));
+  assert.ok(!hasCode({ mode: 'spec', format: 'docs' }) && !hasCode({ mode: 'spec', format: 'spec-only' }));
+});
+
+test('仕様照合モードの規則：文書が複数なら spec_ref は "A3" の形、設計書だけのお題は差分のない指摘だけ', () => {
+  const categories = { 'spec-general': 'spec' };
+  const docs = splitDocs({ mode: 'spec', format: 'docs' }, '# 画面設計書\n名前は必須。\n# I/F定義書\nname は任意。\nid は数。');
+  const ctx = { id: 'orig-0009', mode: 'spec', files: [], perspectiveSlugs: ['spec-general'], docs, categories };
+  const ans = (items) => answerSchema.parse({ id: 'orig-0009', items: items.map((i) => ({ file: null, line: null, perspective: 'spec-general', note: 'x', ...i })) });
+  assert.deepEqual(checkAnswer(ans([{ spec_ref: 'A1' }, { spec_ref: 'B2' }]), ctx), []);
+  assert.match(checkAnswer(ans([{ spec_ref: 3 }]), ctx).join('\n'), /文書の記号と番号/);
+  assert.match(checkAnswer(ans([{ spec_ref: 'B3' }]), ctx).join('\n'), /I\/F定義書 は全2文/);
+  assert.match(checkAnswer(ans([{ spec_ref: 'C1' }]), ctx).join('\n'), /文書がありません/);
+  assert.match(checkAnswer(ans([{ spec_ref: 'A1', file: 'src/a.ts' }]), ctx).join('\n'), /差分にありません/);
+  // 文書が1つのお題では、文字列の spec_ref は使わない
+  const one = splitDocs({ mode: 'spec', format: 'spec-only' }, '名前は必須。');
+  assert.match(checkAnswer(ans([{ spec_ref: 'S1' }]), { ...ctx, docs: one }).join('\n'), /文の番号（数）/);
+  assert.deepEqual(checkAnswer(ans([{ spec_ref: 1 }]), { ...ctx, docs: one }), []);
 });

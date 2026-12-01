@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parse } from 'diff2html';
 import { paths } from './paths.mjs';
+import { hasCode } from './spec.mjs';
 
 export function diffCacheFile(base, head) {
   return path.join(paths.diffCache, `${base}...${head}.diff`);
@@ -89,6 +90,8 @@ export const originalDiffFile = (id) => path.join(paths.problems, `${id}.diff`);
  * @param {{ id: string, source: { kind?: string, repo?: string, base_sha?: string, head_sha?: string } }} problem
  */
 export async function loadProblemDiff(problem) {
+  // 設計書だけのお題（仕様照合モードの spec-only と docs）は差分がない
+  if (!hasCode(problem)) return '';
   if (problem.source.kind === 'original') return fs.readFile(originalDiffFile(problem.id), 'utf8');
   const { repo, base_sha, head_sha } = problem.source;
   return loadDiff({ repo, base: base_sha, head: head_sha });

@@ -21,6 +21,11 @@ on:
         type: choice
         options: [auto, spec, normal]
         default: auto
+      format:
+        description: '仕様照合モードの形式。spec-impl＝仕様書と実装、spec-only＝仕様書だけ、docs＝複数の設計書、docs-impl＝複数の設計書と実装。auto なら少ないものから順番に回す'
+        type: choice
+        options: [auto, spec-impl, spec-only, docs, docs-impl]
+        default: auto
       tech:
         description: '題材の技術（例：Vue 3）。auto なら config.yml の originals.techs を順番に回す'
         default: auto
@@ -63,6 +68,7 @@ jobs:
         id: request
         env:
           INPUT_MODE: ${{ inputs.mode }}
+          INPUT_FORMAT: ${{ inputs.format }}
           INPUT_TECH: ${{ inputs.tech }}
           INPUT_PERSPECTIVE: ${{ inputs.perspective }}
           INPUT_COUNT: ${{ inputs.count }}

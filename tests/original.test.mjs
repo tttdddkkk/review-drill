@@ -12,26 +12,35 @@ const perspectives = [
   { slug: 'spec-ambiguity', category: 'spec', examples: [] },
   { slug: 'async-cleanup', category: 'async', examples: [1] },
 ];
-const orig = (tech) => ({ source: { kind: 'original', tech } });
+const orig = (tech, format) => ({ mode: format ? 'spec' : 'normal', format, source: { kind: 'original', tech } });
 
 test('オリジナルのお題の依頼：初期値は仕様照合モード、技術は少ないものから順に回す', () => {
-  const r = resolveOriginalRequest({ count: '3' }, { config, problems: [orig('TypeScript')], perspectives });
+  // 形式も少ないものから順に回す（spec-impl は形式を書いていない以前のお題も数える）
+  const r = resolveOriginalRequest({ count: '3' }, { config, problems: [orig('TypeScript', undefined), orig('Vue 3', 'spec-impl')], perspectives });
   assert.deepEqual(r.problems, [
-    { mode: 'spec', tech: 'Vue 3' },
-    { mode: 'spec', tech: 'React' },
-    { mode: 'spec', tech: 'TypeScript' },
+    { mode: 'spec', format: 'spec-only', tech: 'React' },
+    { mode: 'spec', format: 'docs', tech: 'TypeScript' },
+    { mode: 'spec', format: 'docs-impl', tech: 'Vue 3' },
   ]);
   assert.deepEqual(r.preferred_perspectives, ['spec-ambiguity', 'spec-general']);
+  const f = resolveOriginalRequest({ format: 'docs', count: '2', tech: 'React' }, { config, problems: [], perspectives });
+  assert.deepEqual(f.problems.map((p) => p.format), ['docs', 'docs']);
   const n = resolveOriginalRequest({ mode: 'normal', tech: 'CSS' }, { config, problems: [], perspectives });
-  assert.deepEqual(n.problems, [{ mode: 'normal', tech: 'CSS' }]);
+  assert.deepEqual(n.problems, [{ mode: 'normal', format: null, tech: 'CSS' }]);
   assert.deepEqual(n.preferred_perspectives, ['async-cleanup']);
   assert.throws(() => resolveOriginalRequest({ mode: 'x' }, { config, problems: [], perspectives }));
+  assert.throws(() => resolveOriginalRequest({ format: 'x' }, { config, problems: [], perspectives }), /format は/);
+  assert.throws(() => resolveOriginalRequest({ mode: 'normal', format: 'docs' }, { config, problems: [], perspectives }), /仕様照合モード/);
 });
 
 test('オリジナルのお題の問題ファイルはスキーマを満たす', () => {
-  const md = originalMarkdown({ id: 'orig-0001', mode: 'spec', tech: 'Vue 3', created: '2026-11-28' });
+  const md = originalMarkdown({ id: 'orig-0001', mode: 'spec', format: 'docs', tech: 'Vue 3', created: '2026-11-28' });
   const p = problemSchema.parse(parseYaml(md.split('---')[1]));
   assert.deepEqual(p.source, { kind: 'original', tech: 'Vue 3' });
+  assert.equal(p.format, 'docs');
+  assert.match(md, /# 文書の名前/);
+  const n = originalMarkdown({ id: 'orig-0002', mode: 'normal', format: null, tech: 'CSS', created: '2026-11-28' });
+  assert.equal(problemSchema.parse(parseYaml(n.split('---')[1])).format, undefined);
 });
 
 const NOINDEX = `diff --git a/head/src/new.ts b/head/src/new.ts
@@ -78,6 +87,6 @@ test('オリジナルのお題の練習用ブランチには、ライセンス�
   const p = { id: 'orig-0001', mode: 'normal', source: { kind: 'original', tech: 'React' } };
   assert.match(metaReadme(p), /オリジナルのコード/);
   const body = prBody(p, { siteUrl: 'https://x.test/', excluded: [] });
-  assert.match(body, /オリジナルのコード/);
+  assert.match(body, /ファイルは、練習のために Claude が問題を仕込んで書いたオリジナルのもの/);
   assert.doesNotMatch(body, /ライセンス/);
 });

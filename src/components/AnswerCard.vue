@@ -6,10 +6,10 @@ const props = defineProps<{ item: AnswerItem; showPlace?: boolean }>();
 const perspectiveBase = inject<string>('perspectiveBase', '');
 
 const place = () => {
-  const { file, line, side, spec_ref } = props.item;
+  const { file, line, side, specLabel } = props.item;
   const parts = [];
   if (file) parts.push(line === null ? file : `${file}:${line}${side === 'LEFT' ? '（変更前）' : ''}`);
-  if (spec_ref !== null) parts.push(`仕様 S${spec_ref}`);
+  if (specLabel) parts.push(specLabel);
   return parts.join(' ・ ');
 };
 </script>

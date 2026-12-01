@@ -1,41 +1,56 @@
+<script lang="ts">
+export interface SpecDoc {
+  key: string;
+  title: string;
+  sentences: { no: number; ref: string; text: string; block: number; heading: boolean }[];
+}
+</script>
+
 <script setup lang="ts">
-// 仕様照合モードの仕様。文ごとにコメントを付けられる
-import { computed } from 'vue';
+// 仕様照合モードの文書（仕様書・設計書）。文書ごとに欄を分け、文ごとにコメントを付けられる
 import { useStore, specKey } from './store';
 import InlineNotes from './InlineNotes.vue';
 
-const props = defineProps<{ spec: { no: number; text: string; block: number; heading: boolean }[] }>();
+defineProps<{ docs: SpecDoc[] }>();
 const store = useStore();
 
-const blocks = computed(() => {
-  const map = new Map<number, typeof props.spec>();
-  for (const s of props.spec) map.set(s.block, [...(map.get(s.block) ?? []), s]);
+function blocks(doc: SpecDoc) {
+  const map = new Map<number, SpecDoc['sentences']>();
+  for (const s of doc.sentences) map.set(s.block, [...(map.get(s.block) ?? []), s]);
   return [...map.values()];
-});
+}
 </script>
 
 <template>
-  <section class="spec" aria-label="仕様">
-    <h2>仕様</h2>
-    <p v-if="!spec.length" class="muted">仕様が書かれていません。</p>
-    <div v-for="(block, i) in blocks" :key="i" class="block">
-      <div v-for="s in block" :key="s.no" class="row">
-        <button
-          type="button"
-          class="sentence"
-          :class="{ heading: s.heading, commented: specKey(s.no) in store.state.comments }"
-          :disabled="!!store.state.answer"
-          @click="store.open(specKey(s.no))"
-        >
-          <span class="no">S{{ s.no }}</span>{{ s.text }}
-        </button>
-        <InlineNotes :at="specKey(s.no)" :label="`仕様 S${s.no}`" />
+  <div class="docs">
+    <p v-if="!docs.length" class="muted">仕様が書かれていません。</p>
+    <section v-for="doc in docs" :key="doc.key" class="spec" :aria-label="doc.title">
+      <h2>
+        {{ doc.title }}<span v-if="docs.length > 1" class="key">（{{ doc.key }}）</span>
+      </h2>
+      <div v-for="(block, i) in blocks(doc)" :key="i" class="block">
+        <div v-for="s in block" :key="s.ref" class="row">
+          <button
+            type="button"
+            class="sentence"
+            :class="{ heading: s.heading, commented: specKey(s.ref) in store.state.comments }"
+            :disabled="!!store.state.answer"
+            @click="store.open(specKey(s.ref))"
+          >
+            <span class="no">{{ s.ref }}</span>{{ s.text }}
+          </button>
+          <InlineNotes :at="specKey(s.ref)" :label="`${doc.title} ${s.ref}`" />
+        </div>
       </div>
-    </div>
-  </section>
+    </section>
+  </div>
 </template>
 
 <style scoped>
+.docs {
+  display: grid;
+  gap: 12px;
+}
 .spec {
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -44,6 +59,11 @@ const blocks = computed(() => {
 h2 {
   font-size: 1rem;
   margin: 0 0 8px;
+}
+.key {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--muted);
 }
 .block {
   margin-bottom: 12px;

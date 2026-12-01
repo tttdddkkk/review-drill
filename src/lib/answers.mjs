@@ -6,6 +6,7 @@ import { answerSchema } from './schema.mjs';
 import { paths } from './paths.mjs';
 import { hasLine } from './diff.mjs';
 import { findMentions } from './mentions.mjs';
+import { parseSpecRef } from './spec.mjs';
 
 export const answerFile = (id) => path.join(paths.answers, `${id}.json`);
 
@@ -29,10 +30,13 @@ export async function readAnswer(id, file = answerFile(id)) {
 /**
  * 答えが問題と差分に合っているかを調べ、問題点の一覧を返す（空なら合格）。
  * @param {import('astro/zod').infer<typeof answerSchema>} answer
- * @param {{ id: string, mode: string, files: ReturnType<typeof import('./diff.mjs').parseDiff>, perspectiveSlugs: string[], specCount: number, categories?: Record<string, string> }} ctx
+ * @param {{ id: string, mode: string, files: ReturnType<typeof import('./diff.mjs').parseDiff>, perspectiveSlugs: string[], docs: ReturnType<typeof import('./spec.mjs').splitDocs>, categories?: Record<string, string> }} ctx
+ *   docs は仕様照合モードの文書（splitDocs の結果。通常モードは空）。
  *   categories は観点の slug → カテゴリ。渡すと、仕様照合モードの条件（SPEC 5「答え」の spec_ref）も確かめる
  */
-export function checkAnswer(answer, { id, mode, files, perspectiveSlugs, specCount, categories }) {
+export function checkAnswer(answer, { id, mode, files, perspectiveSlugs, docs, categories }) {
+  // 文書が複数のときは "A3" の形、1つのときは数で書く
+  const multi = docs.length > 1 || docs.some((d) => d.key !== 'S');
   const errors = [];
   if (answer.id !== id) errors.push(`id が問題と違います（${answer.id} / ${id}）`);
   answer.items.forEach((item, i) => {
@@ -49,9 +53,14 @@ export function checkAnswer(answer, { id, mode, files, perspectiveSlugs, specCou
       errors.push(`${at}: ${item.file} の ${item.side} ${item.line} 行は差分にありません`);
     }
     if (item.spec_ref !== null) {
+      const ref = parseSpecRef(item.spec_ref);
+      const doc = ref && docs.find((d) => d.key === ref.key);
       if (mode !== 'spec') errors.push(`${at}: spec_ref は仕様照合モードの問題でだけ使えます`);
-      else if (item.spec_ref > specCount) {
-        errors.push(`${at}: spec_ref ${item.spec_ref} に当たる仕様の文がありません（全${specCount}文）`);
+      else if (multi !== (typeof item.spec_ref === 'string')) {
+        errors.push(`${at}: spec_ref は${multi ? '文書の記号と番号（"A3" など）' : '文の番号（数）'}で書きます`);
+      } else if (!doc) errors.push(`${at}: spec_ref ${item.spec_ref} に当たる文書がありません`);
+      else if (ref.no > doc.sentences.length) {
+        errors.push(`${at}: spec_ref ${item.spec_ref} に当たる文がありません（${doc.title} は全${doc.sentences.length}文）`);
       }
     }
     // 仕様の文に結び付けてよいのは、仕様とのずれの指摘（「仕様との整合」のカテゴリの観点）だけ

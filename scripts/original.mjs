@@ -5,6 +5,8 @@
 //   node scripts/original.mjs new <n>          .work/request.json の n 番目（1始まり）の問題を始める。
 //                                              問題ID を決め、題材を書く場所（.work/orig/<id>/base と head）と問題ファイルを用意する
 //   node scripts/original.mjs finish <id>      base と head を比べて、ファイル全体を含む差分を src/content/problems/<id>.diff に書く
+//                                              （設計書だけの形式では使わない）
+//   node scripts/original.mjs number <id>      問題ファイルの仕様・設計書を、番号付きの文にして表示する（答えの spec_ref に使う）
 //   （お題を取りやめるときは scripts/drop-problem.mjs を使う）
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -13,6 +15,7 @@ import path from 'node:path';
 import { paths } from '../src/lib/paths.mjs';
 import { problemSchema } from '../src/lib/schema.mjs';
 import { parseDiff, originalDiffFile } from '../src/lib/diff.mjs';
+import { FORMATS, splitDocs, numberedDocs } from '../src/lib/spec.mjs';
 import { loadConfig } from '../src/lib/site.mjs';
 import { readMd, readPerspectives } from './lib/validate.mjs';
 import { nextId } from './lib/pr.mjs';
@@ -31,6 +34,7 @@ async function prepare() {
   const request = resolveOriginalRequest(
     {
       mode: process.env.INPUT_MODE,
+      format: process.env.INPUT_FORMAT,
       tech: process.env.INPUT_TECH,
       perspective: process.env.INPUT_PERSPECTIVE,
       count: process.env.INPUT_COUNT,
@@ -51,10 +55,24 @@ async function start(n) {
   await fs.mkdir(path.join(workDir(id), 'base'), { recursive: true });
   await fs.mkdir(path.join(workDir(id), 'head'), { recursive: true });
   const created = new Date().toISOString().slice(0, 10);
-  await fs.writeFile(path.join(paths.problems, `${id}.md`), originalMarkdown({ id, mode: slot.mode, tech: slot.tech, created }));
-  console.log(`問題ID: ${id}（${slot.tech}、${slot.mode === 'spec' ? '仕様照合モード' : '通常モード'}）
-変更前のファイルを ${workDir(id)}/base/、変更後のファイルを ${workDir(id)}/head/ に、同じパスで書く
+  await fs.writeFile(
+    path.join(paths.problems, `${id}.md`),
+    originalMarkdown({ id, mode: slot.mode, format: slot.format, tech: slot.tech, created }),
+  );
+  const label = slot.mode === 'spec' ? `仕様照合モード・${FORMATS[slot.format].label}` : '通常モード';
+  const code = slot.mode !== 'spec' || FORMATS[slot.format].code;
+  console.log(`問題ID: ${id}（${slot.tech}、${label}）
+${code ? `変更前のファイルを ${workDir(id)}/base/、変更後のファイルを ${workDir(id)}/head/ に、同じパスで書く` : 'コードは書かない（設計書だけの形式）'}
 問題ファイル: ${path.join(paths.problems, `${id}.md`)}`);
+}
+
+async function number(id) {
+  const md = await readMd(path.join(paths.problems, `${id}.md`));
+  const problem = { ...problemSchema.parse(md.data), id };
+  const docs = splitDocs(problem, md.body);
+  if (!docs.length) throw new Error(`${id} は仕様照合モードのお題ではありません`);
+  console.log(numberedDocs(docs));
+  console.log(docs.length > 1 ? '答えの spec_ref は "A3" のように、文書の記号と番号の文字列で書く' : '答えの spec_ref は、S の後ろの数（3 など）で書く');
 }
 
 async function finish(id) {
@@ -88,7 +106,8 @@ async function main() {
   if (cmd === 'prepare') return prepare();
   if (cmd === 'new' && arg) return start(arg);
   if (cmd === 'finish' && arg) return finish(arg);
-  console.error('使い方: node scripts/original.mjs prepare | new <n> | finish <id>');
+  if (cmd === 'number' && arg) return number(arg);
+  console.error('使い方: node scripts/original.mjs prepare | new <n> | finish <id> | number <id>');
   process.exit(2);
 }
 

@@ -2,7 +2,7 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { loadProblemDiff, parseDiff } from './diff.mjs';
 import { highlightFiles } from './highlight.mjs';
-import { splitSpec } from './spec.mjs';
+import { splitDocs, specRefLabel } from './spec.mjs';
 import { readAnswer, checkAnswer, answerFile } from './answers.mjs';
 import { sortPerspectives } from './site.mjs';
 
@@ -36,14 +36,15 @@ export function getFiles(problem: Problem) {
   if (!diffCache.has(key)) {
     diffCache.set(
       key,
-      loadProblemDiff({ id: problem.id, source }).then((text) => highlightFiles(parseDiff(text))),
+      loadProblemDiff({ ...problem.data, id: problem.id }).then((text) => highlightFiles(parseDiff(text))),
     );
   }
   return diffCache.get(key)!;
 }
 
-export function getSpec(problem: Problem) {
-  return problem.data.mode === 'spec' ? splitSpec(problem.body ?? '') : [];
+/** 仕様照合モードの文書（通常モードは空） */
+export function getDocs(problem: Problem) {
+  return splitDocs(problem.data, problem.body ?? '');
 }
 
 /**
@@ -67,7 +68,7 @@ export async function getAnswer(problem: Problem) {
     files,
     perspectiveSlugs: perspectives.map((p) => p.slug),
     categories: Object.fromEntries(perspectives.map((p) => [p.slug, p.category])),
-    specCount: getSpec(problem).length,
+    docs: getDocs(problem),
   });
   for (const slug of problem.data.perspectives) {
     if (!perspectives.some((p) => p.slug === slug)) errors.push(`問題の perspectives にある ${slug} が観点図鑑にありません`);
@@ -81,7 +82,8 @@ export async function getAnswer(problem: Problem) {
     perspectives: problem.data.perspectives,
     items: answer.items.map((item) => {
       const p = bySlug.get(item.perspective)!;
-      return { ...item, perspectiveTitle: p.title, lookAt: p.look_at, category: p.category };
+      const specLabel = item.spec_ref === null ? null : specRefLabel(item.spec_ref, getDocs(problem));
+      return { ...item, perspectiveTitle: p.title, lookAt: p.look_at, category: p.category, specLabel };
     }),
   };
 }

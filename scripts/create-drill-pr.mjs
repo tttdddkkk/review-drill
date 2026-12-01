@@ -17,7 +17,7 @@ import path from 'node:path';
 import { paths } from '../src/lib/paths.mjs';
 import { problemSchema } from '../src/lib/schema.mjs';
 import { loadProblemDiff, parseDiff } from '../src/lib/diff.mjs';
-import { splitSpec } from '../src/lib/spec.mjs';
+import { splitDocs } from '../src/lib/spec.mjs';
 import { readMd } from './lib/validate.mjs';
 import { ghJson, ghSend, fileAt } from './lib/github.mjs';
 import { BOT } from './lib/guard.mjs';
@@ -26,9 +26,7 @@ import {
   baseBranch,
   headBranch,
   META_DIR,
-  SPEC_FILE,
   drillPaths,
-  specFileText,
   prTitle,
   prBody,
   metaReadme,
@@ -58,7 +56,8 @@ async function writeFiles(dir, repo, ref, list) {
 
 async function commit(dir, message) {
   await git(dir, 'add', '-A');
-  await git(dir, '-c', `user.name=${BOT.name}`, '-c', `user.email=${BOT.email}`, 'commit', '-q', '-m', message);
+  // 設計書だけのお題は、変更後のブランチに変えるファイルがない。空のコミットで PR を作れるようにする
+  await git(dir, '-c', `user.name=${BOT.name}`, '-c', `user.email=${BOT.email}`, 'commit', '-q', '--allow-empty', '-m', message);
 }
 
 async function createFor(id) {
@@ -107,7 +106,8 @@ async function createFor(id) {
   const { base, head, excluded } = drillPaths(files);
   const siteUrl = problemUrlOf(ownRepo, id);
   const title = prTitle(problem);
-  const body = prBody(problem, { siteUrl, excluded });
+  // 仕様照合モードの文書（仕様書・設計書）は、番号付きの文にして PR の本文に載せる（ADR 0015）
+  const body = prBody(problem, { siteUrl, excluded, docs: splitDocs(problem, md.body) });
   const messages = { base: `練習用のお題 ${id}（変更前）`, head: `練習用のお題 ${id}（変更後）` };
   const leaks = findLeaks({ 'PRのタイトル': title, 'PRの本文': body, ...messages }, ownRepo);
   if (leaks.length) throw new Error(`${id}: 投稿する文章に問題があります\n  ${leaks.join('\n  ')}`);
@@ -131,7 +131,6 @@ async function createFor(id) {
     await git('.', 'worktree', 'add', '-q', '-b', headBranch(id), headDir, baseBranch(id));
     for (const p of base) if (!head.includes(p)) await fs.rm(path.join(headDir, p));
     await place(headDir, 'head', head);
-    if (problem.mode === 'spec') await fs.writeFile(path.join(headDir, SPEC_FILE), specFileText(splitSpec(md.body)));
     await commit(headDir, messages.head);
 
     await git('.', 'push', '-q', 'origin', baseBranch(id), headBranch(id));
