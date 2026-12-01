@@ -1,0 +1,8 @@
+{
+  "id": "orig-0004",
+  "items": [
+    { "file": "src/TaskList.tsx", "line": 27, "side": "RIGHT", "spec_ref": 6, "perspective": "spec-ambiguity", "note": "「完了済みは絞り込みの対象に含めない」は、常に表示するとも、結果から外すとも読める。実装は検索中に完了済みを消す側を選んでおり、確認なしに片方に決めている。", "docs": [] },
+    { "file": "src/TaskList.tsx", "line": 43, "side": "RIGHT", "spec_ref": 7, "perspective": "spec-general", "note": "仕様は表示しているタスクの件数を出すとあるのに、絞り込み前の全タスク数（tasks.length）を表示している。", "docs": [] },
+    { "file": null, "line": null, "side": "RIGHT", "spec_ref": 9, "perspective": "spec-general", "note": "仕様にある、検索欄の横の入力を空にするクリアボタンが実装されていない。", "docs": [] }
+  ]
+}
