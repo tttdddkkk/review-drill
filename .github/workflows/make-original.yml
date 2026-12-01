@@ -55,8 +55,11 @@ jobs:
     outputs:
       count: ${{ steps.request.outputs.count }}
     steps:
+      # 実行を起こした時点ではなく、今の main を見る。同時に頼んだ別の実行が先に公開したお題を数えて ID を決めるため
+      # （このワークフローは順番待ちになるので、待っているあいだに main が進んでいることがある）
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

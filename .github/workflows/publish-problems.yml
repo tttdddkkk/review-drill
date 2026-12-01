@@ -72,7 +72,11 @@ jobs:
           for f in "$IN"/src/content/problems/*.md; do
             id="$(basename "$f" .md)"
             dest="src/content/problems/$id.md"
-            [ -e "$dest" ] && continue
+            # 同じ ID の問題がもうあるのは、同時に動いた別の実行と ID がぶつかったとき。黙って飛ばさずに止める
+            if [ -e "$dest" ]; then
+              echo "::error::$id はすでに main にあります。同時に動いた別の実行と ID がぶつかった可能性があります"
+              exit 1
+            fi
             if [ -e "$IN/answers/$id.json" ]; then
               cp "$f" "$dest"
               # オリジナルのお題は差分も置く（SPEC 5「オリジナルのお題」）
