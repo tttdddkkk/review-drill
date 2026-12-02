@@ -2,8 +2,8 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { loadProblemDiff, parseDiff } from './diff.mjs';
 import { highlightFiles } from './highlight.mjs';
-import { splitDocs, specRefLabel } from './spec.mjs';
-import { readAnswer, checkAnswer, answerFile } from './answers.mjs';
+import { splitDocs } from './spec.mjs';
+import { readAnswer, checkAnswer, answerFile, answerView } from './answers.mjs';
 import { sortPerspectives } from './site.mjs';
 
 export type Problem = CollectionEntry<'problems'>;
@@ -69,23 +69,11 @@ export async function getAnswer(problem: Problem) {
     perspectiveSlugs: perspectives.map((p) => p.slug),
     categories: Object.fromEntries(perspectives.map((p) => [p.slug, p.category])),
     docs: getDocs(problem),
+    problemPerspectives: problem.data.perspectives,
   });
-  for (const slug of problem.data.perspectives) {
-    if (!perspectives.some((p) => p.slug === slug)) errors.push(`問題の perspectives にある ${slug} が観点図鑑にありません`);
-  }
   if (errors.length) throw new Error(`${problem.id} の答えが不正です\n` + errors.map((e) => `  ${e}`).join('\n'));
 
-  const bySlug = new Map(perspectives.map((p) => [p.slug, p]));
-  return {
-    id: answer.id,
-    // 想定される観点も答えの一部として扱い、答え合わせまで画面に出さない
-    perspectives: problem.data.perspectives,
-    items: answer.items.map((item) => {
-      const p = bySlug.get(item.perspective)!;
-      const specLabel = item.spec_ref === null ? null : specRefLabel(item.spec_ref, getDocs(problem));
-      return { ...item, perspectiveTitle: p.title, lookAt: p.look_at, category: p.category, specLabel };
-    }),
-  };
+  return answerView(answer, { problemPerspectives: problem.data.perspectives, perspectives, docs: getDocs(problem) });
 }
 
 export type AnswerView = NonNullable<Awaited<ReturnType<typeof getAnswer>>>;

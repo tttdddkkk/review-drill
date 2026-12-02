@@ -1,6 +1,7 @@
 // 問題一覧（トップページ）に出すデータの組み立て。
 // 出すのは答えのヒントにならない情報だけ（観点は答えの一部なので出さない）。
 import { getProblems, getFiles, getAnswer } from './problems';
+import { countChanges } from './diff.mjs';
 import { sourceLabel } from './schema.mjs';
 import { formatOf, FORMATS } from './spec.mjs';
 
@@ -19,16 +20,7 @@ export async function getProblemRows() {
   return Promise.all(
     problems.map(async (p) => {
       const files = await getFiles(p);
-      let add = 0;
-      let del = 0;
-      for (const f of files) {
-        for (const h of f.hunks) {
-          for (const r of h.rows) {
-            if (r.kind === 'add') add++;
-            else if (r.kind === 'del') del++;
-          }
-        }
-      }
+      const { add, del } = countChanges(files);
       return {
         id: p.id,
         mode: p.data.mode,

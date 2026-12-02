@@ -33,10 +33,15 @@ export async function validateAnswerFile(answerPath, { links = false, requirePer
   const sentenceCount = docs.reduce((n, d) => n + d.sentences.length, 0);
 
   const categories = Object.fromEntries(perspectives.map((p) => [p.slug, p.category]));
-  const errors = checkAnswer(answer, { id: problem.id, mode: problem.mode, files, perspectiveSlugs: slugs, docs, categories });
-  for (const slug of problem.perspectives) {
-    if (!slugs.includes(slug)) errors.push(`${problemPath}: perspectives の ${slug} が観点図鑑にありません`);
-  }
+  const errors = checkAnswer(answer, {
+    id: problem.id,
+    mode: problem.mode,
+    files,
+    perspectiveSlugs: slugs,
+    docs,
+    categories,
+    problemPerspectives: problem.perspectives,
+  });
   if (requirePerspectives && problem.perspectives.length === 0) errors.push(`${problemPath}: perspectives が空です`);
   if (problem.mode === 'spec' && sentenceCount === 0) errors.push(`${problemPath}: 仕様照合モードなのに仕様が書かれていません`);
   if (problem.mode !== 'spec' && problem.format) errors.push(`${problemPath}: format は仕様照合モードのお題でだけ書けます`);

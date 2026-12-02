@@ -74,6 +74,21 @@ export function parseDiff(text) {
 export const rowSide = (row) => (row.kind === 'del' ? 'LEFT' : 'RIGHT');
 export const rowLine = (row) => (row.kind === 'del' ? row.oldNo : row.newNo);
 
+/** 差分の追加行と削除行の数 */
+export function countChanges(files) {
+  let add = 0;
+  let del = 0;
+  for (const f of files) {
+    for (const h of f.hunks) {
+      for (const r of h.rows) {
+        if (r.kind === 'add') add++;
+        else if (r.kind === 'del') del++;
+      }
+    }
+  }
+  return { add, del };
+}
+
 /** 差分の中に、その位置の行があるか */
 export function hasLine(files, file, side, line) {
   const f = files.find((x) => x.name === file);

@@ -9,7 +9,17 @@ export function parsePrUrl(url) {
   return { owner: m[1], repo: m[2], number: Number(m[3]) };
 }
 
-export const isBot = (user) => !user || user.type === 'Bot' || /\[bot\]$/.test(user.login ?? '');
+/** bot のアカウントか */
+export const isBotUser = (user) => user?.type === 'Bot' || /\[bot\]$/.test(user?.login ?? '');
+/** bot か、ユーザーが分からない（レビューとして数えない） */
+export const isBot = (user) => !user || isBotUser(user);
+
+/** 依存パッケージの更新に見えるタイトル */
+export const looksLikeDepsUpdate = (title) => /^(chore|build|fix)\(deps\)|^bump\b|^update dependency/i.test(title);
+/** typo 修正に見えるタイトル */
+export const looksLikeTypo = (title) => /\btypos?\b/i.test(title);
+/** お題にする PR の変更ファイル数の目安（数個程度） */
+export const MAX_CHANGED_FILES = 8;
 
 /** レビューとして数える人か（PRの作者自身とbotは除く） */
 const isReviewer = (user, author) => !isBot(user) && user.login !== author;
@@ -104,9 +114,9 @@ export function draftAnswer(raw) {
 export function selectionWarnings({ pr, files }) {
   const w = [];
   if (isBot(pr.user)) w.push('botのPRです');
-  if (/^(chore|build|fix)\(deps\)|^bump\b|^update dependency/i.test(pr.title)) w.push('依存パッケージの更新に見えます');
-  if (/\btypos?\b/i.test(pr.title)) w.push('typo修正に見えます');
-  if (files.length > 8) w.push(`変更ファイルが ${files.length} 個あります（数個程度が目安）`);
+  if (looksLikeDepsUpdate(pr.title)) w.push('依存パッケージの更新に見えます');
+  if (looksLikeTypo(pr.title)) w.push('typo修正に見えます');
+  if (files.length > MAX_CHANGED_FILES) w.push(`変更ファイルが ${files.length} 個あります（数個程度が目安）`);
   if (!pr.merged_at) w.push('マージされていないPRです');
   return w;
 }

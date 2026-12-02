@@ -1,9 +1,7 @@
 // オリジナルのお題（SPEC 7「オリジナルのお題」）。決まった手順の部分を、テストできる関数にしている。
 import { FORMATS, FORMAT_KEYS, formatOf } from '../../src/lib/spec.mjs';
-
-const MAX_COUNT = 5;
-const val = (v) => (v ?? '').trim();
-const isAuto = (v) => val(v) === '' || val(v) === 'auto';
+import { countChanges } from '../../src/lib/diff.mjs';
+import { val, isAuto, parseCount, leastUsed, rotateFrom, preferredPerspectives } from './inputs.mjs';
 
 /**
  * オリジナルのお題の依頼内容を決める。
@@ -25,8 +23,7 @@ export function resolveOriginalRequest(inputs, { config, problems, perspectives 
   let firstFormat = null;
   if (mode === 'spec') {
     if (autoFormat) {
-      const n = (f) => problems.filter((p) => p.source?.kind === 'original' && formatOf(p) === f).length;
-      firstFormat = FORMAT_KEYS.reduce((best, f) => (n(f) < n(best) ? f : best), FORMAT_KEYS[0]);
+      firstFormat = leastUsed(FORMAT_KEYS, (f) => problems.filter((p) => p.source?.kind === 'original' && formatOf(p) === f).length);
     } else {
       firstFormat = val(inputs.format);
       if (!FORMAT_KEYS.includes(firstFormat)) throw new Error(`format は ${FORMAT_KEYS.join(' / ')} のどれかです: ${firstFormat}`);
@@ -34,37 +31,26 @@ export function resolveOriginalRequest(inputs, { config, problems, perspectives 
   } else if (!autoFormat) {
     throw new Error('format は仕様照合モードのお題でだけ指定できます');
   }
-  let count = 1;
-  if (!isAuto(inputs.count)) {
-    count = Number(val(inputs.count));
-    if (!Number.isInteger(count) || count < 1 || count > MAX_COUNT) throw new Error(`count は 1〜${MAX_COUNT} の整数です`);
-  }
+  const count = parseCount(inputs.count, 1);
   let first;
   const autoTech = isAuto(inputs.tech);
   if (autoTech) {
-    const n = (t) => problems.filter((p) => p.source?.kind === 'original' && p.source.tech === t).length;
-    first = techs.reduce((best, t) => (n(t) < n(best) ? t : best), techs[0]);
+    first = leastUsed(techs, (t) => problems.filter((p) => p.source?.kind === 'original' && p.source.tech === t).length);
   } else {
     first = val(inputs.tech);
   }
   // 観点：仕様照合モードは「仕様との整合」のカテゴリの観点すべて（形式に合うものを Claude が選ぶ）、
   // 通常モードは具体例が多い観点から選ぶ
-  let preferred;
-  if (isAuto(inputs.perspective)) {
-    const pool = mode === 'spec' ? perspectives.filter((p) => p.category === 'spec') : perspectives.filter((p) => p.examples.length > 0);
-    const sorted = [...pool].sort((a, b) => b.examples.length - a.examples.length || a.slug.localeCompare(b.slug));
-    preferred = (mode === 'spec' ? sorted : sorted.slice(0, 3)).map((p) => p.slug);
-  } else {
-    const slug = val(inputs.perspective);
-    if (!perspectives.some((p) => p.slug === slug)) throw new Error(`観点 ${slug} が観点図鑑にありません`);
-    preferred = [slug];
-  }
-  const start = techs.indexOf(first);
-  const formatStart = FORMAT_KEYS.indexOf(firstFormat);
+  const preferred = preferredPerspectives(
+    inputs.perspective,
+    mode === 'spec'
+      ? { perspectives, pool: perspectives.filter((p) => p.category === 'spec') }
+      : { perspectives, pool: perspectives.filter((p) => p.examples.length > 0), limit: 3 },
+  );
   const slots = Array.from({ length: count }, (_, i) => ({
     mode,
-    format: mode === 'spec' ? (autoFormat ? FORMAT_KEYS[(formatStart + i) % FORMAT_KEYS.length] : firstFormat) : null,
-    tech: autoTech ? techs[(start + i) % techs.length] : first,
+    format: mode === 'spec' ? (autoFormat ? rotateFrom(FORMAT_KEYS, firstFormat, i) : firstFormat) : null,
+    tech: autoTech ? rotateFrom(techs, first, i) : first,
   }));
   return { problems: slots, preferred_perspectives: preferred, limits: { max_files, max_changed_lines, max_issues }, count };
 }
@@ -109,7 +95,8 @@ export function checkLimits(files, { max_files, max_changed_lines }) {
   const errors = [];
   if (files.length === 0) errors.push('変更前と変更後に違いがありません');
   if (files.length > max_files) errors.push(`変更ファイルが ${files.length} 個あります（上限 ${max_files}）`);
-  const changed = files.reduce((n, f) => n + f.hunks.reduce((m, h) => m + h.rows.filter((r) => r.kind !== 'ctx').length, 0), 0);
+  const { add, del } = countChanges(files);
+  const changed = add + del;
   if (changed > max_changed_lines) errors.push(`変更行が ${changed} 行あります（上限 ${max_changed_lines}）`);
   return errors;
 }

@@ -189,3 +189,35 @@ test('問題の ID の形と、形式の一覧', async () => {
   for (const format of FORMAT_KEYS) assert.ok(problemSchema.safeParse({ ...base, format }).success, format);
   assert.ok(!problemSchema.safeParse({ ...base, format: 'other' }).success);
 });
+
+test('差分の追加行と削除行の数', async () => {
+  const { countChanges } = await import('../src/lib/diff.mjs');
+  const rows = (...kinds) => kinds.map((kind) => ({ kind }));
+  assert.deepEqual(countChanges([{ hunks: [{ rows: rows('add', 'del', 'ctx', 'add') }] }, { hunks: [{ rows: rows('del') }] }]), { add: 2, del: 2 });
+  assert.deepEqual(countChanges([]), { add: 0, del: 0 });
+});
+
+test('指摘の場所の表示', async () => {
+  const { placeLabel } = await import('../src/lib/place.mjs');
+  assert.equal(placeLabel({ file: 'a.ts', line: 3, side: 'RIGHT', specLabel: null }), 'a.ts:3');
+  assert.equal(placeLabel({ file: 'a.ts', line: 3, side: 'LEFT', specLabel: null }), 'a.ts:3（変更前）');
+  assert.equal(placeLabel({ file: 'a.ts', line: null, side: 'RIGHT', specLabel: '仕様 S2' }), 'a.ts ・ 仕様 S2');
+  assert.equal(placeLabel({ file: null, line: null, side: 'RIGHT', specLabel: '画面設計書 A3' }), '画面設計書 A3');
+});
+
+test('答えを表示用の形にする：観点の名前と仕様の文の名前を足し、想定される観点も入れる', async () => {
+  const { answerView, checkAnswer } = await import('../src/lib/answers.mjs');
+  const perspectives = [{ slug: 'p1', title: '観点1', look_at: '見るところ1', category: 'spec' }];
+  const docs = [{ key: 'S', title: '仕様', sentences: [{ no: 1 }, { no: 2 }] }];
+  const answer = { id: 'x-0001', items: [{ file: null, line: null, side: 'RIGHT', spec_ref: 2, perspective: 'p1', note: 'n', docs: [] }] };
+  const view = answerView(answer, { problemPerspectives: ['p1'], perspectives, docs });
+  assert.deepEqual(view.perspectives, ['p1']);
+  assert.deepEqual(
+    { ...view.items[0], docs: undefined },
+    { ...answer.items[0], docs: undefined, perspectiveTitle: '観点1', lookAt: '見るところ1', category: 'spec', specLabel: '仕様 S2' },
+  );
+  assert.throws(() => answerView({ ...answer, items: [{ ...answer.items[0], perspective: 'none' }] }, { problemPerspectives: [], perspectives, docs }), /観点図鑑にありません/);
+  // 問題ファイルの perspectives が観点図鑑にあるかも確かめる
+  const errors = checkAnswer(answer, { id: 'x-0001', mode: 'spec', files: [], perspectiveSlugs: ['p1'], docs, problemPerspectives: ['p1', 'gone'] });
+  assert.deepEqual(errors, ['問題の perspectives にある gone が観点図鑑にありません']);
+});
