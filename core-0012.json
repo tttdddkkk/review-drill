@@ -1,0 +1,14 @@
+{
+  "id": "core-0012",
+  "items": [
+    {
+      "file": "packages/runtime-vapor/src/directives/custom.ts",
+      "line": 40,
+      "side": "RIGHT",
+      "spec_ref": null,
+      "perspective": "correctness-general",
+      "note": "ディレクティブの引数の型をジェネリックにしたのに、withVaporDirectives に渡すタプル側の引数が string のままで、string 以外の引数を持つディレクティブを渡すと型エラーになる。",
+      "docs": []
+    }
+  ]
+}
