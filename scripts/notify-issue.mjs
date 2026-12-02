@@ -7,13 +7,9 @@
 //   IDS      公開したお題の ID（空白区切り。作れなかったときは空）
 //   RESULTS  ジョブごとの結果の JSON（例：{"generate":"success","verify":"success","publish":"failure"}）
 //   RUN_URL  実行の記録の URL
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { notifyMessage } from './lib/notify.mjs';
 import { problemUrlOf, headBranch } from './lib/drill.mjs';
-
-const run = promisify(execFile);
-const gh = async (args) => (await run('gh', args, { maxBuffer: 16 * 1024 * 1024 })).stdout;
+import { ghApi, ghRaw } from './lib/github.mjs';
 
 async function main() {
   const issue = process.argv[2];
@@ -27,7 +23,7 @@ async function main() {
   const prs = {};
   for (const id of ids) {
     // 練習用のPR（drill/<id> から）。作られなかったときは null
-    const found = JSON.parse(await gh(['api', `repos/${ownRepo}/pulls?state=all&head=${owner}:${headBranch(id)}`]));
+    const found = await ghApi(`repos/${ownRepo}/pulls?state=all&head=${owner}:${headBranch(id)}`);
     prs[id] = found[0]?.html_url ?? null;
   }
   const body = notifyMessage({
@@ -38,7 +34,7 @@ async function main() {
     results: JSON.parse(process.env.RESULTS || '{}'),
     ownRepo,
   });
-  await gh(['api', '-X', 'POST', `repos/${ownRepo}/issues/${issue}/comments`, '-f', `body=${body}`]);
+  await ghRaw(['api', '-X', 'POST', `repos/${ownRepo}/issues/${issue}/comments`, '-f', `body=${body}`]);
   console.log(body);
 }
 

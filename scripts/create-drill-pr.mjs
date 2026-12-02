@@ -9,16 +9,13 @@
 //   origin への push 権限（Actions ではデプロイキー）
 //
 // すでに練習用のブランチがあるお題は飛ばす。ライセンスが転載を認めないお題も飛ばす（公開サイトだけで出題する）。
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { paths } from '../src/lib/paths.mjs';
-import { problemSchema } from '../src/lib/schema.mjs';
 import { loadProblemDiff, parseDiff } from '../src/lib/diff.mjs';
 import { splitDocs } from '../src/lib/spec.mjs';
-import { readMd } from './lib/validate.mjs';
+import { readProblem } from './lib/content.mjs';
+import { git } from './lib/git.mjs';
 import { ghJson, ghSend, fileAt } from './lib/github.mjs';
 import { BOT } from './lib/guard.mjs';
 import {
@@ -35,14 +32,10 @@ import {
   problemUrlOf,
 } from './lib/drill.mjs';
 
-const run = promisify(execFile);
-const git = (cwd, ...args) => run('git', args, { cwd, maxBuffer: 64 * 1024 * 1024 });
-
 const ownRepo = process.env.GITHUB_REPOSITORY;
 
 async function remoteHas(branch) {
-  const { stdout } = await git('.', 'ls-remote', '--heads', 'origin', branch);
-  return stdout.trim() !== '';
+  return (await git(['ls-remote', '--heads', 'origin', branch])).trim() !== '';
 }
 
 async function writeFiles(dir, repo, ref, list) {
@@ -55,14 +48,13 @@ async function writeFiles(dir, repo, ref, list) {
 }
 
 async function commit(dir, message) {
-  await git(dir, 'add', '-A');
+  await git(['add', '-A'], { cwd: dir });
   // 設計書だけのお題は、変更後のブランチに変えるファイルがない。空のコミットで PR を作れるようにする
-  await git(dir, '-c', `user.name=${BOT.name}`, '-c', `user.email=${BOT.email}`, 'commit', '-q', '--allow-empty', '-m', message);
+  await git(['-c', `user.name=${BOT.name}`, '-c', `user.email=${BOT.email}`, 'commit', '-q', '--allow-empty', '-m', message], { cwd: dir });
 }
 
 async function createFor(id) {
-  const md = await readMd(path.join(paths.problems, `${id}.md`));
-  const problem = { ...problemSchema.parse(md.data), id };
+  const { problem, body: mdBody } = await readProblem(id);
   const original = problem.source.kind === 'original';
 
   if (await remoteHas(headBranch(id))) {
@@ -107,7 +99,7 @@ async function createFor(id) {
   const siteUrl = problemUrlOf(ownRepo, id);
   const title = prTitle(problem);
   // 仕様照合モードの文書（仕様書・設計書）は、番号付きの文にして PR の本文に載せる（ADR 0015）
-  const body = prBody(problem, { siteUrl, excluded, docs: splitDocs(problem, md.body) });
+  const body = prBody(problem, { siteUrl, excluded, docs: splitDocs(problem, mdBody) });
   const messages = { base: `練習用のお題 ${id}（変更前）`, head: `練習用のお題 ${id}（変更後）` };
   const leaks = findLeaks({ 'PRのタイトル': title, 'PRの本文': body, ...messages }, ownRepo);
   if (leaks.length) throw new Error(`${id}: 投稿する文章に問題があります\n  ${leaks.join('\n  ')}`);
@@ -116,10 +108,10 @@ async function createFor(id) {
   const baseDir = path.join(tmp, 'base');
   const headDir = path.join(tmp, 'head');
   // 前回の途中で失敗して手元に残ったブランチは消す（リモートにないことは確かめ済み）
-  for (const b of [baseBranch(id), headBranch(id)]) await git('.', 'branch', '-D', b).catch(() => {});
+  for (const b of [baseBranch(id), headBranch(id)]) await git(['branch', '-D', b]).catch(() => {});
   try {
     // 変更前：元のコミットは持ち込まず、ファイルの中身だけで新しくコミットする（SPEC 8）
-    await git('.', 'worktree', 'add', '-q', '--orphan', '-b', baseBranch(id), baseDir);
+    await git(['worktree', 'add', '-q', '--orphan', '-b', baseBranch(id), baseDir]);
     await place(baseDir, 'base', base);
     await fs.mkdir(path.join(baseDir, META_DIR), { recursive: true });
     if (licenseText) await fs.writeFile(path.join(baseDir, META_DIR, 'LICENSE'), licenseText);
@@ -128,15 +120,15 @@ async function createFor(id) {
     await commit(baseDir, messages.base);
 
     // 変更後：変更前から始めて、変更されたファイルを置き換える
-    await git('.', 'worktree', 'add', '-q', '-b', headBranch(id), headDir, baseBranch(id));
+    await git(['worktree', 'add', '-q', '-b', headBranch(id), headDir, baseBranch(id)]);
     for (const p of base) if (!head.includes(p)) await fs.rm(path.join(headDir, p));
     await place(headDir, 'head', head);
     await commit(headDir, messages.head);
 
-    await git('.', 'push', '-q', 'origin', baseBranch(id), headBranch(id));
+    await git(['push', '-q', 'origin', baseBranch(id), headBranch(id)]);
   } finally {
-    await git('.', 'worktree', 'remove', '--force', baseDir).catch(() => {});
-    await git('.', 'worktree', 'remove', '--force', headDir).catch(() => {});
+    await git(['worktree', 'remove', '--force', baseDir]).catch(() => {});
+    await git(['worktree', 'remove', '--force', headDir]).catch(() => {});
     await fs.rm(tmp, { recursive: true, force: true });
   }
 

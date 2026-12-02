@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { summarize, describeDenial } from '../scripts/report-run.mjs';
+import { summarize, describeDenial } from '../scripts/lib/report-run.mjs';
 
 test('拒否されたツールは、コマンドとパスだけを出し、中身や GitHub の URL は出さない', () => {
   assert.equal(describeDenial({ tool_name: 'Bash', tool_input: { command: 'node scripts/fetch-problem.mjs https://github.com/a/b/pull/1 2>&1' } }), 'Bash: `node scripts/fetch-problem.mjs <GitHubのURL> 2>&1`');

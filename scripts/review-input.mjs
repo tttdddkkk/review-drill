@@ -8,10 +8,8 @@
 // 問題ファイルのフロントマター（想定される観点など）は渡さない。
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { paths } from '../src/lib/paths.mjs';
-import { problemSchema } from '../src/lib/schema.mjs';
 import { loadProblemDiff } from '../src/lib/diff.mjs';
-import { readMd } from './lib/validate.mjs';
+import { readProblem } from './lib/content.mjs';
 import { splitDocs, numberedDocs } from '../src/lib/spec.mjs';
 
 const OUT = path.join('.work', 'review-input');
@@ -20,10 +18,9 @@ async function main() {
   const ids = (await fs.readFile('.work/targets.txt', 'utf8')).split('\n').map((l) => l.trim()).filter(Boolean);
   await fs.mkdir(OUT, { recursive: true });
   for (const id of ids) {
-    const md = await readMd(path.join(paths.problems, `${id}.md`));
-    const problem = { ...problemSchema.parse(md.data), id };
+    const { problem, body } = await readProblem(id);
     await fs.writeFile(path.join(OUT, `${id}.diff`), await loadProblemDiff(problem));
-    const docs = splitDocs(problem, md.body);
+    const docs = splitDocs(problem, body);
     if (docs.length) await fs.writeFile(path.join(OUT, `${id}.spec.md`), numberedDocs(docs));
     console.log(`${id}: ${problem.mode === 'spec' ? '差分と仕様' : '差分'}`);
   }

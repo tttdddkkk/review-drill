@@ -20,6 +20,12 @@ export async function ghRaw(args, { input } = {}) {
 
 export const ghJson = async (args, opts) => JSON.parse((await ghRaw(args, opts)).toString('utf8'));
 
+/** GET の API を JSON で読む */
+export const ghApi = (path) => ghJson(['api', path]);
+
+/** ページ送りのある一覧の API を、全ページつなげて読む */
+export const ghApiAll = async (path) => (await ghJson(['api', '--paginate', '--slurp', path])).flat();
+
 /** POST などで JSON を送る */
 export const ghSend = (method, path, body) =>
   ghJson(['api', '-X', method, path, '--input', '-'], { input: JSON.stringify(body) });
