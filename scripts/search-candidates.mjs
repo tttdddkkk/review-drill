@@ -5,16 +5,10 @@
 //
 // 標準出力に、候補の一覧（JSON）を出す。レビューコメントの本文は含めない。
 // has_more は次のページを見るべきか（検索結果の残りがあり、5ページ目より前）。
-import { execFile } from 'node:child_process';
-import { promisify, parseArgs } from 'node:util';
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { paths } from '../src/lib/paths.mjs';
+import { parseArgs } from 'node:util';
 import { filterCandidates, hasMorePages, searchQuery, SEARCH_PER_PAGE } from './lib/request.mjs';
-import { readMd } from './lib/validate.mjs';
-
-const run = promisify(execFile);
-const gh = async (args) => JSON.parse((await run('gh', args, { maxBuffer: 16 * 1024 * 1024 })).stdout);
+import { readProblems } from './lib/content.mjs';
+import { ghJson, ghApi } from './lib/github.mjs';
 
 async function main() {
   const { values, positionals } = parseArgs({
@@ -27,14 +21,13 @@ async function main() {
     process.exit(2);
   }
   const q = searchQuery(repo, mode);
-  const found = await gh(['api', '-X', 'GET', 'search/issues', '-f', `q=${q}`, '-f', `per_page=${SEARCH_PER_PAGE}`, '-f', `page=${values.page}`]);
+  const found = await ghJson(['api', '-X', 'GET', 'search/issues', '-f', `q=${q}`, '-f', `per_page=${SEARCH_PER_PAGE}`, '-f', `page=${values.page}`]);
 
-  const files = (await fs.readdir(paths.problems).catch(() => [])).filter((f) => f.endsWith('.md'));
-  const usedUrls = await Promise.all(files.map(async (f) => (await readMd(path.join(paths.problems, f))).data.source?.url));
+  const usedUrls = (await readProblems()).map((p) => p.source.url).filter(Boolean);
 
   const prs = [];
   for (const item of found.items) {
-    prs.push(await gh(['api', `repos/${repo}/pulls/${item.number}`]));
+    prs.push(await ghApi(`repos/${repo}/pulls/${item.number}`));
   }
   const candidates = filterCandidates(prs, { usedUrls }).map((pr) => ({
     url: pr.html_url,

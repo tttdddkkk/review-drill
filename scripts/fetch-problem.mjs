@@ -16,13 +16,12 @@
 //                                  書けるよう、答えの元データとは分けて置く
 //
 // 答えを見ないように、レビューコメントの本文は画面に出さない。
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { parseDiff, diffCacheFile } from '../src/lib/diff.mjs';
-import { usedIds } from './lib/ids.mjs';
+import { usedIds, nextId } from './lib/ids.mjs';
+import { ghRaw, ghApi, ghApiAll } from './lib/github.mjs';
 import { paths } from '../src/lib/paths.mjs';
 import { ID_PATTERN } from '../src/lib/schema.mjs';
 import {
@@ -32,23 +31,11 @@ import {
   rawAnswer,
   draftAnswer,
   selectionWarnings,
-  nextId,
   idPrefix,
   problemMarkdown,
 } from './lib/pr.mjs';
 
-const run = promisify(execFile);
-
-async function gh(args) {
-  try {
-    const { stdout } = await run('gh', args, { maxBuffer: 64 * 1024 * 1024 });
-    return stdout;
-  } catch (e) {
-    throw new Error(`gh ${args.slice(0, 2).join(' ')} が失敗しました: ${e.stderr?.trim() || e.message}`);
-  }
-}
-const api = async (p) => JSON.parse(await gh(['api', p]));
-const apiAll = async (p) => JSON.parse(await gh(['api', '--paginate', '--slurp', p])).flat();
+const gh = async (args) => (await ghRaw(args)).toString('utf8');
 
 async function linkedIssues(owner, repo, number) {
   const query = `query($owner: String!, $repo: String!, $n: Int!) {
@@ -82,17 +69,17 @@ async function main() {
   console.log(`取得中: ${full} #${number}`);
 
   const [pr, commits, reviews, comments] = await Promise.all([
-    api(`repos/${full}/pulls/${number}`),
-    apiAll(`repos/${full}/pulls/${number}/commits?per_page=100`),
-    apiAll(`repos/${full}/pulls/${number}/reviews?per_page=100`),
-    apiAll(`repos/${full}/pulls/${number}/comments?per_page=100`),
+    ghApi(`repos/${full}/pulls/${number}`),
+    ghApiAll(`repos/${full}/pulls/${number}/commits?per_page=100`),
+    ghApiAll(`repos/${full}/pulls/${number}/reviews?per_page=100`),
+    ghApiAll(`repos/${full}/pulls/${number}/comments?per_page=100`),
   ]);
   if (commits.length >= 250) throw new Error('コミットが250件以上あるPRは、API で全部を取得できないため扱いません');
 
   const review = firstReview(reviews, pr.user.login);
   const head = decideHeadSha(commits, review);
   // 差分の基点は、レビュー前の終点と base ブランチの分岐点
-  const compare = await api(`repos/${full}/compare/${pr.base.sha}...${head.sha}`);
+  const compare = await ghApi(`repos/${full}/compare/${pr.base.sha}...${head.sha}`);
   const baseSha = compare.merge_base_commit.sha;
   const diffText = await gh(['api', '-H', 'Accept: application/vnd.github.diff', `repos/${full}/compare/${baseSha}...${head.sha}`]);
   const files = parseDiff(diffText);

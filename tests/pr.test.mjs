@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { parseRetiredIds, parsePrUrl, firstReview, decideHeadSha, rawAnswer, draftAnswer, nextId, idPrefix, problemMarkdown, selectionWarnings } from '../scripts/lib/pr.mjs';
+import { parsePrUrl, firstReview, decideHeadSha, rawAnswer, draftAnswer, idPrefix, problemMarkdown, selectionWarnings } from '../scripts/lib/pr.mjs';
+import { nextId, parseRetiredIds } from '../scripts/lib/ids.mjs';
 import { parseDiff } from '../src/lib/diff.mjs';
 import { problemSchema } from '../src/lib/schema.mjs';
 import { parse as parseYaml } from 'yaml';

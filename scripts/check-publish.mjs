@@ -6,16 +6,14 @@
 //   node scripts/check-publish.mjs [--links]
 //
 // 成功したら、追加するお題のIDを1行に1つ出す。
-import { execFile } from 'node:child_process';
-import { promisify, parseArgs } from 'node:util';
+import { parseArgs } from 'node:util';
 import path from 'node:path';
 import { paths } from '../src/lib/paths.mjs';
 import { parsePorcelain, checkPublishScope } from './lib/guard.mjs';
 import { validateAnswerFile } from './lib/validate.mjs';
+import { git } from './lib/git.mjs';
 
-const run = promisify(execFile);
-const status = async (cwd) =>
-  parsePorcelain((await run('git', ['status', '--porcelain=v1', '-uall'], { cwd })).stdout);
+const status = async (cwd) => parsePorcelain(await git(['status', '--porcelain=v1', '-uall'], { cwd }));
 
 async function main() {
   const { values } = parseArgs({ options: { links: { type: 'boolean', default: false } } });

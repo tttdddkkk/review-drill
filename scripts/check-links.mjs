@@ -10,7 +10,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { paths } from '../src/lib/paths.mjs';
 import { answerSchema } from '../src/lib/schema.mjs';
-import { readPerspectives } from './lib/validate.mjs';
+import { readPerspectives } from './lib/content.mjs';
 import { checkLink, collectLinks, linkReport } from './lib/links.mjs';
 
 async function main() {

@@ -1,26 +1,13 @@
 // 問題と答えの組を検証する（SPEC 7「手順」5）。check-answer と check-publish が使う。
-import fs from 'node:fs/promises';
 import path from 'node:path';
-import { parse as parseYaml } from 'yaml';
-import { problemSchema, perspectiveSchema } from '../../src/lib/schema.mjs';
+import { problemSchema } from '../../src/lib/schema.mjs';
 import { paths } from '../../src/lib/paths.mjs';
 import { readAnswer, checkAnswer } from '../../src/lib/answers.mjs';
 import { loadProblemDiff, parseDiff } from '../../src/lib/diff.mjs';
 import { splitDocs, formatOf, FORMATS } from '../../src/lib/spec.mjs';
 import { findMentions } from '../../src/lib/mentions.mjs';
 import { checkLink } from './links.mjs';
-
-export async function readMd(file) {
-  const text = await fs.readFile(file, 'utf8');
-  const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text);
-  if (!m) throw new Error(`${file} にフロントマターがありません`);
-  return { data: parseYaml(m[1]), body: m[2] };
-}
-
-export async function readPerspectives() {
-  const files = (await fs.readdir(paths.perspectives)).filter((f) => f.endsWith('.md'));
-  return Promise.all(files.map(async (f) => perspectiveSchema.parse((await readMd(path.join(paths.perspectives, f))).data)));
-}
+import { readMd, readPerspectives } from './content.mjs';
 
 /**
  * 答えのファイルを、問題・差分・観点図鑑と突き合わせる。問題点の一覧を返す（空なら合格）。

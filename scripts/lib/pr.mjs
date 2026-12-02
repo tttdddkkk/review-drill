@@ -111,15 +111,6 @@ export function selectionWarnings({ pr, files }) {
   return w;
 }
 
-/** 次の問題ID（<prefix>-0001 形式の連番） */
-export function nextId(prefix, existingIds) {
-  const nums = existingIds
-    .map((id) => new RegExp(`^${prefix}-(\\d{4})$`).exec(id)?.[1])
-    .filter(Boolean)
-    .map(Number);
-  return `${prefix}-${String(Math.max(0, ...nums) + 1).padStart(4, '0')}`;
-}
-
 export const idPrefix = (repo) => repo.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 /** 問題のメタ情報（Markdown）。SHA は数字だけでも文字列として読まれるように引用符で囲む */
@@ -142,12 +133,4 @@ export function problemMarkdown({ id, mode, owner, repo, number, baseSha, headSh
     lines.push('<!-- 紐付いたIssueの本文を、仕様として自分の言葉で要約して書く（元の文をそのまま貼らない） -->');
   }
   return lines.join('\n') + '\n';
-}
-
-/** 取り下げたお題のIDの一覧（# で始まる行と空行は読み飛ばす） */
-export function parseRetiredIds(text) {
-  return text
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l && !l.startsWith('#'));
 }

@@ -6,21 +6,18 @@
 //
 // - コミットメッセージ・PRの本文に、元のOSSのPR・Issueへの参照がないこと
 // - お題を作るワークフローのコミットが、問題ファイルの追加だけであること
-import { execFile } from 'node:child_process';
-import { promisify, parseArgs } from 'node:util';
+import { parseArgs } from 'node:util';
 import fs from 'node:fs/promises';
 import { checkPushedCommits, findSourceRefs } from './lib/guard.mjs';
-
-const run = promisify(execFile);
-const git = async (...args) => (await run('git', args, { maxBuffer: 64 * 1024 * 1024 })).stdout;
+import { git } from './lib/git.mjs';
 const ownRepo = process.env.GITHUB_REPOSITORY ?? '';
 
 async function commitsIn(range) {
-  const shas = (await git('rev-list', '--no-merges', range)).split('\n').filter(Boolean);
+  const shas = (await git(['rev-list', '--no-merges', range])).split('\n').filter(Boolean);
   return Promise.all(
     shas.map(async (sha) => {
-      const [authorEmail, ...message] = (await git('show', '-s', '--format=%ae%n%B', sha)).split('\n');
-      const files = (await git('diff-tree', '--no-commit-id', '--name-status', '-r', sha))
+      const [authorEmail, ...message] = (await git(['show', '-s', '--format=%ae%n%B', sha])).split('\n');
+      const files = (await git(['diff-tree', '--no-commit-id', '--name-status', '-r', sha]))
         .split('\n')
         .filter(Boolean)
         .map((l) => {

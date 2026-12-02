@@ -9,15 +9,13 @@
 //   answers/           answers ブランチのチェックアウト
 //
 // 答えのコメントは1つのPRで1回だけ付ける。
-import path from 'node:path';
-import { paths } from '../src/lib/paths.mjs';
-import { problemSchema, ID_PATTERN } from '../src/lib/schema.mjs';
+import { ID_PATTERN } from '../src/lib/schema.mjs';
 import { loadProblemDiff, parseDiff } from '../src/lib/diff.mjs';
 import { readAnswer } from '../src/lib/answers.mjs';
 import { sortPerspectives } from '../src/lib/site.mjs';
-import { readMd, readPerspectives } from './lib/validate.mjs';
+import { readProblem, readPerspectives } from './lib/content.mjs';
 import { splitDocs, specRefLabel } from '../src/lib/spec.mjs';
-import { ghJson, ghSend } from './lib/github.mjs';
+import { ghApi, ghApiAll, ghSend } from './lib/github.mjs';
 import { ANSWER_MARKER, SPEC_FILE, answerComments, drillPaths, findLeaks, problemUrlOf, siteUrlOf, baseBranch } from './lib/drill.mjs';
 
 const ownRepo = process.env.GITHUB_REPOSITORY;
@@ -28,24 +26,23 @@ async function main() {
     console.error('使い方: GITHUB_REPOSITORY=owner/repo node scripts/post-answers.mjs <PRの番号>');
     process.exit(2);
   }
-  const pr = await ghJson(['api', `repos/${ownRepo}/pulls/${number}`]);
+  const pr = await ghApi(`repos/${ownRepo}/pulls/${number}`);
   const ref = /^drill\/(.+)$/.exec(pr.head.ref)?.[1];
   const id = ref && ID_PATTERN.test(ref) ? ref : null;
   if (!id || pr.base.ref !== baseBranch(id)) {
     console.log(`#${number} は練習用のPRではないので、何もしません`);
     return;
   }
-  const comments = await ghJson(['api', '--paginate', '--slurp', `repos/${ownRepo}/issues/${number}/comments?per_page=100`]);
-  if (comments.flat().some((c) => c.user?.type === 'Bot' && c.body?.includes(ANSWER_MARKER))) {
+  const comments = await ghApiAll(`repos/${ownRepo}/issues/${number}/comments?per_page=100`);
+  if (comments.some((c) => c.user?.type === 'Bot' && c.body?.includes(ANSWER_MARKER))) {
     console.log(`#${number} にはもう答えを付けています`);
     return;
   }
 
-  const md = await readMd(path.join(paths.problems, `${id}.md`));
-  const problem = problemSchema.parse(md.data);
+  const { problem, body } = await readProblem(id);
   const answer = await readAnswer(id);
   if (!answer) throw new Error(`${id} の答えがありません`);
-  const docs = splitDocs(problem, md.body);
+  const docs = splitDocs(problem, body);
   const perspectives = sortPerspectives(await readPerspectives());
   const bySlug = new Map(perspectives.map((p) => [p.slug, p]));
   const view = {
@@ -58,8 +55,8 @@ async function main() {
   };
   const { base, head } = drillPaths(parseDiff(await loadProblemDiff(problem)));
   // 以前の練習用のPRは、仕様を DRILL_SPEC.md に置いていた。そのファイルがあれば、仕様の文への指摘をその行に付ける
-  const prFiles = await ghJson(['api', '--paginate', '--slurp', `repos/${ownRepo}/pulls/${number}/files?per_page=100`]);
-  const specFile = prFiles.flat().some((f) => f.filename === SPEC_FILE);
+  const prFiles = await ghApiAll(`repos/${ownRepo}/pulls/${number}/files?per_page=100`);
+  const specFile = prFiles.some((f) => f.filename === SPEC_FILE);
 
   const { inline, summary } = answerComments(view, {
     mode: problem.mode,
