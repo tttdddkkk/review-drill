@@ -5,8 +5,11 @@
  * @param {string} body 問題ファイルの本文（Markdown）
  * @returns {{ no: number, text: string, block: number, heading: boolean }[]}
  */
+/** HTML コメント（書き方の案内など）を除く */
+const stripComments = (body) => body.replace(/<!--[\s\S]*?-->/g, '');
+
 export function splitSpec(body) {
-  const withoutComments = body.replace(/<!--[\s\S]*?-->/g, '');
+  const withoutComments = stripComments(body);
   const sentences = [];
   let block = 0;
   for (const para of withoutComments.split(/\n\s*\n/)) {
@@ -49,6 +52,13 @@ export const hasCode = (problem) => {
   return f === null || FORMATS[f].code;
 };
 
+/** モードの短い表示名（一覧の絞り込みやバッジ） */
+export const MODE_LABELS = /** @type {const} */ ({ normal: '通常', spec: '仕様照合' });
+
+/** モードの表示名。仕様照合モードは形式も付ける（例：「仕様照合モード・複数の設計書」） */
+export const modeLabel = (problem) =>
+  problem.mode === 'spec' ? `仕様照合モード・${FORMATS[formatOf(problem)].label}` : '通常モード';
+
 /**
  * 問題ファイルの本文を、文書ごとの文に分ける。
  * 文書が複数の形式では、`# 文書の名前` の見出し（レベル1）で文書を区切り、見出しの順に A, B… の記号を付ける。
@@ -60,7 +70,7 @@ export function splitDocs(problem, body) {
   if (!FORMATS[format].multi) {
     return [{ key: 'S', title: '仕様', sentences: splitSpec(body).map((s) => ({ ...s, ref: `S${s.no}` })) }];
   }
-  const withoutComments = body.replace(/<!--[\s\S]*?-->/g, '');
+  const withoutComments = stripComments(body);
   const docs = [];
   for (const part of withoutComments.split(/^(?=# )/m)) {
     const m = /^# +(.+)\n?([\s\S]*)$/.exec(part);

@@ -11,7 +11,7 @@
 // 答えのコメントは1つのPRで1回だけ付ける。
 import path from 'node:path';
 import { paths } from '../src/lib/paths.mjs';
-import { problemSchema } from '../src/lib/schema.mjs';
+import { problemSchema, ID_PATTERN } from '../src/lib/schema.mjs';
 import { loadProblemDiff, parseDiff } from '../src/lib/diff.mjs';
 import { readAnswer } from '../src/lib/answers.mjs';
 import { sortPerspectives } from '../src/lib/site.mjs';
@@ -29,7 +29,8 @@ async function main() {
     process.exit(2);
   }
   const pr = await ghJson(['api', `repos/${ownRepo}/pulls/${number}`]);
-  const id = /^drill\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(pr.head.ref)?.[1];
+  const ref = /^drill\/(.+)$/.exec(pr.head.ref)?.[1];
+  const id = ref && ID_PATTERN.test(ref) ? ref : null;
   if (!id || pr.base.ref !== baseBranch(id)) {
     console.log(`#${number} は練習用のPRではないので、何もしません`);
     return;

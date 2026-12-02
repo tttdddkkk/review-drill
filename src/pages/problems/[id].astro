@@ -2,7 +2,7 @@
 import Base from '../../layouts/Base.astro';
 import Practice from '../../components/Practice.vue';
 import { getProblems, getFiles, getDocs, getPerspectives, getAnswer, type Problem } from '../../lib/problems';
-import { formatOf, FORMATS } from '../../lib/spec.mjs';
+import { modeLabel } from '../../lib/spec.mjs';
 import { url } from '../../lib/url';
 import { sourceLabel } from '../../lib/schema.mjs';
 
@@ -13,24 +13,17 @@ export async function getStaticPaths() {
 const { problem } = Astro.props as { problem: Problem };
 const files = await getFiles(problem);
 const docs = getDocs(problem);
-const format = formatOf(problem.data);
 // 答えの中身は渡さず、あるかどうかだけを渡す
 const hasAnswer = (await getAnswer(problem)) !== null;
 // チェックリストは観点図鑑の全体（この問題の想定観点は答えのJSONの側に入れる）
-const checklist = (await getPerspectives()).map(({ slug, title, category, look_at, examples }) => ({
-  slug,
-  title,
-  category,
-  lookAt: look_at,
-  exampleCount: examples.length,
-}));
+const checklist = (await getPerspectives()).map(({ slug, title, look_at }) => ({ slug, title, lookAt: look_at }));
 const { source } = problem.data;
 ---
 
 <Base title={problem.id} wide>
   <h1>
     {problem.id}
-    <span class="badge">{problem.data.mode === 'spec' ? `仕様照合モード（${FORMATS[format!].label}）` : '通常モード'}</span>
+    <span class="badge">{modeLabel(problem.data)}</span>
   </h1>
   <p class="muted">
     {
@@ -46,7 +39,6 @@ const { source } = problem.data;
   </p>
   <Practice
     client:load
-    problemId={problem.id}
     mode={problem.data.mode}
     files={files}
     docs={docs}

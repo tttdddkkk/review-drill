@@ -4,7 +4,6 @@ import { getProblems, getFiles, getAnswer } from './problems';
 import { sourceLabel } from './schema.mjs';
 import { formatOf, FORMATS } from './spec.mjs';
 
-export const MODE_LABELS = { normal: '通常', spec: '仕様照合' } as const;
 export const MODES = ['normal', 'spec'] as const;
 
 const fmt = (d: Date) => d.toISOString().slice(0, 10);

@@ -6,9 +6,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { paths } from '../src/lib/paths.mjs';
 import { originalDiffFile } from '../src/lib/diff.mjs';
+import { ID_PATTERN } from '../src/lib/schema.mjs';
 
 const id = process.argv[2];
-if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id ?? '')) {
+if (!ID_PATTERN.test(id ?? '')) {
   console.error('使い方: node scripts/drop-problem.mjs <id>');
   process.exit(2);
 }

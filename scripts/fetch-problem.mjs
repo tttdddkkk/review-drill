@@ -24,6 +24,7 @@ import { parseArgs } from 'node:util';
 import { parseDiff, diffCacheFile } from '../src/lib/diff.mjs';
 import { usedIds } from './lib/ids.mjs';
 import { paths } from '../src/lib/paths.mjs';
+import { ID_PATTERN } from '../src/lib/schema.mjs';
 import {
   parsePrUrl,
   firstReview,
@@ -75,7 +76,7 @@ async function main() {
     process.exit(2);
   }
   if (!['normal', 'spec'].includes(values.mode)) throw new Error('--mode は normal か spec です');
-  if (values.id && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(values.id)) throw new Error('--id は kebab-case で書きます');
+  if (values.id && !ID_PATTERN.test(values.id)) throw new Error('--id は kebab-case で書きます');
   const { owner, repo, number } = parsePrUrl(positionals[0]);
   const full = `${owner}/${repo}`;
   console.log(`取得中: ${full} #${number}`);

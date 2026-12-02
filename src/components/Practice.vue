@@ -8,13 +8,10 @@ import AnswerCard from './AnswerCard.vue';
 interface ChecklistItem {
   slug: string;
   title: string;
-  category: string;
   lookAt: string;
-  exampleCount: number;
 }
 
 const props = defineProps<{
-  problemId: string;
   mode: 'normal' | 'spec';
   files: DiffFileData[];
   docs: SpecDoc[];
