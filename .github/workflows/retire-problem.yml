@@ -1,0 +1,88 @@
+# お題を取り下げる（SPEC 4「変更の経路」、ADR 0016）
+#
+# 問題ファイル（オリジナルのお題は差分も）を消して retired-ids.txt にIDを書き足し、main へ、
+# 答えを消して answers ブランチへ、デプロイキーで直接 push する。続けて練習用のPRを閉じる。
+# Claude は使わない。push の後は CI の guard が、取り下げの形だけであることを確かめる
+#
+# 必要なシークレット
+#   DRILL_DEPLOY_KEY  書き込み権限付きデプロイキーの秘密鍵（main のルールセットの例外にする）
+name: お題を取り下げる
+
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: '取り下げるお題のID（空白区切りで複数可。例：vite-0001）'
+        required: true
+
+# お題を作るワークフローと同時に動かさない（同じファイルと answers ブランチを書き換えるため）
+concurrency:
+  group: make-problem
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  retire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # 練習用のPRを閉じる
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          ssh-key: ${{ secrets.DRILL_DEPLOY_KEY }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+
+      - name: answers ブランチを置く
+        run: |
+          git fetch --depth=1 origin answers
+          git worktree add answers FETCH_HEAD
+          git -C answers switch -c answers
+
+      # ID の形・問題ファイルの有無・変更の範囲は、スクリプトが確かめる
+      - name: 取り下げる
+        id: retire
+        env:
+          IDS: ${{ inputs.ids }}
+        run: |
+          read -ra ids <<< "$IDS"
+          echo "ids=$(node scripts/retire-problem.mjs "${ids[@]}")" >> "$GITHUB_OUTPUT"
+
+      # 答えを先に消す。main の push に失敗しても、答えのない問題はビルドを止めない（ADR 0004）ので、
+      # 同じ ID でやり直せる
+      - name: push する
+        env:
+          IDS: ${{ steps.retire.outputs.ids }}
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C answers add -A
+          if ! git -C answers diff --cached --quiet; then
+            git -C answers commit -m "答えを取り下げ: $IDS"
+            git -C answers push origin answers
+          fi
+          git add src/content/problems
+          git commit -m "お題を取り下げ: $IDS"
+          git push origin HEAD:main
+
+      # 失敗しても、お題（公開サイト）からはもう消えている。練習用のPRは手で閉じられる
+      - name: 練習用のPRを閉じる
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IDS: ${{ steps.retire.outputs.ids }}
+          REPO: ${{ github.repository }}
+        run: |
+          for id in $IDS; do
+            for n in $(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:drill/$id" --jq '.[].number'); do
+              gh api -X PATCH "repos/$REPO/pulls/$n" -f state=closed --silent
+              echo "$id: 練習用のPR #$n を閉じました"
+            done
+          done

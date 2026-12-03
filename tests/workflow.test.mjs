@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveRequest, filterCandidates, searchQuery, hasMorePages } from '../scripts/lib/request.mjs';
-import { checkPublishScope, findSourceRefs, checkPushedCommits, parsePorcelain, BOT } from '../scripts/lib/guard.mjs';
+import { checkPublishScope, checkRetireScope, findSourceRefs, checkPushedCommits, parsePorcelain, BOT } from '../scripts/lib/guard.mjs';
 
 const config = { repos: ['vitejs/vite', 'vuejs/core', 'adobe/react-spectrum'], count: 1 };
 const perspectives = [
@@ -180,4 +180,87 @@ test('依頼の入力の共通部分：数・少ないものから回す・観�
   assert.deepEqual(preferredPerspectives('auto', { perspectives: ps, pool: ps, limit: 2 }), ['y', 'x']);
   assert.deepEqual(preferredPerspectives('z', { perspectives: ps, pool: [] }), ['z']);
   assert.throws(() => preferredPerspectives('nope', { perspectives: ps, pool: ps }), /観点図鑑にありません/);
+});
+
+test('取り下げのコミットは、問題ファイルの削除と retired-ids.txt への同じIDの書き足しだけを許す', () => {
+  const retire = (files, added, removed = []) => ({
+    sha: 'd'.repeat(40),
+    authorEmail: BOT.email,
+    message: 'お題を取り下げ',
+    files,
+    retiredIdsLines: { added, removed },
+  });
+  const D = (path) => ({ status: 'D', path });
+  const M = (path) => ({ status: 'M', path });
+  const RET = 'src/content/problems/retired-ids.txt';
+  const check = (c) => checkPushedCommits([c], 'tttdddkkk/review-drill');
+  assert.deepEqual(check(retire([D('src/content/problems/vite-0001.md'), M(RET)], ['vite-0001'])), []);
+  assert.deepEqual(check(retire([D('src/content/problems/orig-0001.md'), D('src/content/problems/orig-0001.diff'), M(RET)], ['orig-0001'])), []);
+  // 書き足したIDが消した問題と違う・足りない・行を消している
+  assert.equal(check(retire([D('src/content/problems/vite-0001.md'), M(RET)], ['vite-0002'])).length, 1);
+  assert.equal(check(retire([D('src/content/problems/vite-0001.md'), D('src/content/problems/vite-0002.md'), M(RET)], ['vite-0001'])).length, 1);
+  assert.equal(check(retire([D('src/content/problems/vite-0001.md'), M(RET)], ['vite-0001'], ['core-0001'])).length, 1);
+  // retired-ids.txt を変えない削除、問題ファイルのない差分の削除、ほかのファイルの変更
+  assert.equal(check(retire([D('src/content/problems/vite-0001.md')], [])).length, 1);
+  assert.equal(check(retire([D('src/content/problems/vite-0001.md'), D('src/content/problems/x-0001.diff'), M(RET)], ['vite-0001'])).length, 1);
+  assert.equal(check(retire([D('src/content/problems/vite-0001.md'), D('src/content/perspectives/a.md'), M(RET)], ['vite-0001'])).length, 1);
+  // 追加と取り下げを1つのコミットに混ぜない
+  assert.equal(check(retire([D('src/content/problems/vite-0001.md'), { status: 'A', path: 'src/content/problems/vite-0002.md' }, M(RET)], ['vite-0001'])).length, 1);
+});
+
+test('取り下げの範囲を確かめる', () => {
+  const ok = checkRetireScope({
+    ids: ['orig-0001'],
+    mainChanges: parsePorcelain(' D src/content/problems/orig-0001.md\n D src/content/problems/orig-0001.diff\n M src/content/problems/retired-ids.txt\n'),
+    answerChanges: parsePorcelain(' D orig-0001.json\n'),
+  });
+  assert.deepEqual(ok, []);
+  const bad = checkRetireScope({
+    ids: ['vite-0001'],
+    mainChanges: parsePorcelain(' D src/content/problems/vite-0002.md\n M src/content/problems/vite-0003.md\n'),
+    answerChanges: parsePorcelain(' D vite-0002.json\n?? vite-0001.json\n'),
+  });
+  assert.equal(bad.length, 6, bad.join('\n'));
+});
+
+test('取り下げのスクリプト：問題・差分・答えを消して retired-ids.txt に書き足す', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const fs = await import('node:fs/promises');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const script = path.resolve('scripts/retire-problem.mjs');
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'retire-'));
+  const g = (args, cwd = dir) => execFileSync('git', args, { cwd, encoding: 'utf8' });
+  const setup = async (root) => {
+    await fs.mkdir(root, { recursive: true });
+    g(['init', '-q'], root);
+    g(['config', 'user.email', 't@example.com'], root);
+    g(['config', 'user.name', 't'], root);
+  };
+  try {
+    await setup(dir);
+    const probs = path.join(dir, 'src/content/problems');
+    await fs.mkdir(probs, { recursive: true });
+    for (const f of ['a-0001.md', 'a-0002.md', 'b-0001.md', 'b-0001.diff']) await fs.writeFile(path.join(probs, f), 'x\n');
+    await fs.writeFile(path.join(probs, 'retired-ids.txt'), '# c\nz-0001\n');
+    g(['add', '-A']);
+    g(['commit', '-qm', 'init']);
+    const answers = path.join(dir, 'answers');
+    await setup(answers);
+    for (const f of ['a-0001.json', 'b-0001.json']) await fs.writeFile(path.join(answers, f), '{}');
+    g(['add', '-A'], answers);
+    g(['commit', '-qm', 'init'], answers);
+    await fs.appendFile(path.join(dir, '.git/info/exclude'), 'answers/\n');
+
+    const run = (...ids) => execFileSync('node', [script, ...ids], { cwd: dir, encoding: 'utf8', stdio: 'pipe' });
+    assert.throws(() => run('a-9999'), /問題ファイルがありません/);
+    assert.throws(() => run('z-0001'), /もう取り下げてあります/);
+    assert.throws(() => run('Bad_ID'));
+    assert.equal(run('a-0001', 'b-0001').trim(), 'a-0001 b-0001');
+    assert.deepEqual((await fs.readdir(probs)).sort(), ['a-0002.md', 'retired-ids.txt']);
+    assert.deepEqual(await fs.readdir(answers).then((l) => l.filter((f) => f.endsWith('.json'))), []);
+    assert.equal(await fs.readFile(path.join(probs, 'retired-ids.txt'), 'utf8'), '# c\nz-0001\na-0001\nb-0001\n');
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
 });
