@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { useStore, codeKey, fileKey, type Side } from './store';
 import InlineNotes from './InlineNotes.vue';
+import { rowSide, rowLine } from '../lib/place.mjs';
 
 export interface Row {
   kind: 'add' | 'del' | 'ctx';
@@ -22,11 +23,9 @@ const store = useStore();
 const open = ref(true);
 
 const STATUS_LABEL = { added: '追加', deleted: '削除', renamed: '名前変更', modified: '変更' };
-// 削除行は変更前の行番号、それ以外は変更後の行番号に付ける（GitHub の side と同じ）
-const side = (r: Row): Side => (r.kind === 'del' ? 'LEFT' : 'RIGHT');
-const lineOf = (r: Row) => (r.kind === 'del' ? r.oldNo! : r.newNo!);
-const keyOf = (r: Row) => codeKey(props.file.name, side(r), lineOf(r));
-const label = (r: Row) => `${props.file.name} の${r.kind === 'del' ? '変更前' : ''} ${lineOf(r)} 行目`;
+const side = (r: Row) => rowSide(r) as Side;
+const keyOf = (r: Row) => codeKey(props.file.name, side(r), rowLine(r));
+const label = (r: Row) => `${props.file.name} の${r.kind === 'del' ? '変更前' : ''} ${rowLine(r)} 行目`;
 </script>
 
 <template>

@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parse } from 'diff2html';
 import { paths } from './paths.mjs';
+import { rowSide, rowLine } from './place.mjs';
 import { hasCode } from './spec.mjs';
 
 export function diffCacheFile(base, head) {
@@ -70,9 +71,6 @@ export function parseDiff(text) {
   });
 }
 
-/** 行コメントの位置。RIGHT は変更後、LEFT は変更前の行番号（GitHub の side と同じ） */
-export const rowSide = (row) => (row.kind === 'del' ? 'LEFT' : 'RIGHT');
-export const rowLine = (row) => (row.kind === 'del' ? row.oldNo : row.newNo);
 
 /** 差分の追加行と削除行の数 */
 export function countChanges(files) {
