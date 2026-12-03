@@ -38,6 +38,17 @@ export const CATEGORY_LABELS = {
   spec: '仕様との整合',
 };
 
+/**
+ * 観点チェックリストの大きな分類。一覧が長くならないよう、カテゴリをまとめて折りたたむ単位にする。
+ * 全カテゴリが、いずれか1つの分類に入る（tests/lib.test.mjs で確かめる）
+ */
+export const CATEGORY_GROUPS = /** @type {const} */ ([
+  { key: 'behavior', label: '動作の正しさ', categories: ['correctness', 'async', 'error'] },
+  { key: 'quality', label: '安全性・性能・使いやすさ', categories: ['security', 'performance', 'a11y'] },
+  { key: 'environment', label: '画面と実行環境', categories: ['ui', 'webview'] },
+  { key: 'maintenance', label: '保守と仕様', categories: ['readability', 'test', 'obsolescence', 'spec'] },
+]);
+
 /** PRテンプレートに貼るセルフチェック用の Markdown */
 export function checklistMarkdown(perspectives) {
   const lines = ['## レビュー観点のセルフチェック', ''];

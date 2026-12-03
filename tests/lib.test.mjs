@@ -241,3 +241,11 @@ test('練習画面：コメントの置き場所と、答えの近くに自分�
   assert.ok(has({ file: null, line: null, spec_ref: 'A1', note: 'B2 と食い違う' }, specKey('B2')));
   assert.ok(!has({ file: null, line: null, spec_ref: 'A1', note: 'B2 と食い違う' }, specKey('B3')));
 });
+
+test('チェックリストの分類：すべてのカテゴリが、ちょうど1つの分類に入る', async () => {
+  const { CATEGORY_GROUPS, CATEGORY_LABELS } = await import('../src/lib/site.mjs');
+  const { CATEGORIES } = await import('../src/lib/schema.mjs');
+  const all = CATEGORY_GROUPS.flatMap((g) => g.categories);
+  assert.deepEqual([...all].sort(), [...CATEGORIES].sort());
+  assert.deepEqual(Object.keys(CATEGORY_LABELS).sort(), [...CATEGORIES].sort());
+});

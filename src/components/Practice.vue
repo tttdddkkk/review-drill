@@ -15,7 +15,7 @@ const props = defineProps<{
   mode: 'normal' | 'spec';
   files: DiffFileData[];
   docs: SpecDoc[];
-  checklist: ChecklistItem[];
+  checklist: { key: string; label: string; items: ChecklistItem[] }[];
   answerUrl: string;
   hasAnswer: boolean;
   perspectiveBase: string;
@@ -33,6 +33,10 @@ const expected = computed(() => {
   if (!s.answer) return new Set<string>();
   return new Set([...s.answer.perspectives, ...s.answer.items.map((i) => i.perspective)]);
 });
+
+const seenCount = (items: ChecklistItem[]) => items.filter((p) => seen[p.slug]).length;
+const missedCount = (items: ChecklistItem[]) => items.filter((p) => expected.value.has(p.slug) && !seen[p.slug]).length;
+const expectedCount = (items: ChecklistItem[]) => items.filter((p) => expected.value.has(p.slug)).length;
 
 async function reveal() {
   if (Object.keys(s.editing).length && !confirm('書きかけのコメントがあります。保存せずに答え合わせしますか？')) return;
@@ -90,17 +94,25 @@ async function reveal() {
       <p class="muted">
         レビューしながら見た観点に印を付けます。答え合わせのあと、この問題の観点のうち印のないものに「見なかった」が付きます（保存されません）。
       </p>
-      <ul class="checklist">
-        <li v-for="p in checklist" :key="p.slug" :class="{ expected: expected.has(p.slug) }">
-          <label>
-            <input v-model="seen[p.slug]" type="checkbox" />
-            <span class="title">{{ p.title }}</span>
-            <span v-if="expected.has(p.slug)" class="badge">この問題の観点</span>
-            <span v-if="expected.has(p.slug) && !seen[p.slug]" class="badge warn">見なかった</span>
-          </label>
-          <div class="look muted">{{ p.lookAt }}</div>
-        </li>
-      </ul>
+      <details v-for="g in checklist" :key="g.key" class="group">
+        <summary>
+          <span class="group-name">{{ g.label }}</span>
+          <span class="muted">{{ seenCount(g.items) }} / {{ g.items.length }}</span>
+          <span v-if="expectedCount(g.items)" class="badge">この問題の観点 {{ expectedCount(g.items) }}</span>
+          <span v-if="missedCount(g.items)" class="badge warn">見なかった {{ missedCount(g.items) }}</span>
+        </summary>
+        <ul class="checklist">
+          <li v-for="p in g.items" :key="p.slug" :class="{ expected: expected.has(p.slug) }">
+            <label>
+              <input v-model="seen[p.slug]" type="checkbox" />
+              <span class="title">{{ p.title }}</span>
+              <span v-if="expected.has(p.slug)" class="badge">この問題の観点</span>
+              <span v-if="expected.has(p.slug) && !seen[p.slug]" class="badge warn">見なかった</span>
+            </label>
+            <div class="look muted">{{ p.lookAt }}</div>
+          </li>
+        </ul>
+      </details>
       <p class="muted">
         見落とした観点は <code>src/content/perspectives/</code> に書き足します。
       </p>
@@ -190,6 +202,30 @@ async function reveal() {
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+}
+.group {
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0 10px;
+}
+.group > summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0;
+  cursor: pointer;
+}
+.group[open] > summary {
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 8px;
+}
+.group .checklist {
+  margin: 0 0 10px;
+}
+.group-name {
+  font-weight: 600;
 }
 .title {
   font-weight: 600;

@@ -5,6 +5,7 @@ import { getProblems, getFiles, getDocs, getPerspectives, getAnswer, type Proble
 import { modeLabel } from '../../lib/spec.mjs';
 import { url } from '../../lib/url';
 import { sourceLabel } from '../../lib/schema.mjs';
+import { CATEGORY_GROUPS } from '../../lib/site.mjs';
 
 export async function getStaticPaths() {
   return (await getProblems()).map((problem) => ({ params: { id: problem.id }, props: { problem } }));
@@ -16,7 +17,14 @@ const docs = getDocs(problem);
 // 答えの中身は渡さず、あるかどうかだけを渡す
 const hasAnswer = (await getAnswer(problem)) !== null;
 // チェックリストは観点図鑑の全体（この問題の想定観点は答えのJSONの側に入れる）
-const checklist = (await getPerspectives()).map(({ slug, title, look_at }) => ({ slug, title, lookAt: look_at }));
+const perspectives = await getPerspectives();
+const checklist = CATEGORY_GROUPS.map((g) => ({
+  key: g.key,
+  label: g.label,
+  items: perspectives
+    .filter((p) => (g.categories as readonly string[]).includes(p.category))
+    .map(({ slug, title, look_at }) => ({ slug, title, lookAt: look_at })),
+})).filter((g) => g.items.length);
 const { source } = problem.data;
 ---
 
