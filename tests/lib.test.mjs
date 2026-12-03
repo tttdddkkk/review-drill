@@ -221,3 +221,23 @@ test('答えを表示用の形にする：観点の名前と仕様の文の名�
   const errors = checkAnswer(answer, { id: 'x-0001', mode: 'spec', files: [], perspectiveSlugs: ['p1'], docs, problemPerspectives: ['p1', 'gone'] });
   assert.deepEqual(errors, ['問題の perspectives にある gone が観点図鑑にありません']);
 });
+
+test('練習画面：コメントの置き場所と、答えの近くに自分のコメントがあるか', async () => {
+  const { codeKey, fileKey, specKey, parseKey, hasNearbyComment } = await import('../src/lib/place.mjs');
+  assert.deepEqual(parseKey(codeKey('a:b.ts', 'LEFT', 12)), { kind: 'code', file: 'a:b.ts', side: 'LEFT', line: 12 });
+  assert.deepEqual(parseKey(fileKey('a.ts')), { kind: 'file', file: 'a.ts' });
+  assert.deepEqual(parseKey(specKey(3)), { kind: 'spec', ref: 'S3' });
+  const item = (o) => ({ file: 'a.ts', line: 10, side: 'RIGHT', spec_ref: null, note: '', ...o });
+  const has = (o, ...keys) => hasNearbyComment(item(o), Object.fromEntries(keys.map((k) => [k, 'x'])));
+  assert.ok(has({}, codeKey('a.ts', 'RIGHT', 13)));
+  assert.ok(!has({}, codeKey('a.ts', 'RIGHT', 14)));
+  assert.ok(!has({}, codeKey('b.ts', 'RIGHT', 10)));
+  // ファイル全体への指摘：同じファイルのどこかにコメントがあればよい。名前が前方一致するだけの別ファイルは数えない
+  assert.ok(has({ line: null }, fileKey('a.ts')));
+  assert.ok(has({ line: null }, codeKey('a.ts', 'LEFT', 99)));
+  assert.ok(!has({ line: null }, codeKey('a.ts:x', 'RIGHT', 1)));
+  // 仕様の文と、食い違いの相手の文
+  assert.ok(has({ file: null, line: null, spec_ref: 2 }, specKey(2)));
+  assert.ok(has({ file: null, line: null, spec_ref: 'A1', note: 'B2 と食い違う' }, specKey('B2')));
+  assert.ok(!has({ file: null, line: null, spec_ref: 'A1', note: 'B2 と食い違う' }, specKey('B3')));
+});
