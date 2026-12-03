@@ -1,17 +1,11 @@
 <script setup lang="ts">
 import { inject } from 'vue';
 import type { AnswerItem } from './store';
+import { placeLabel } from '../lib/place.mjs';
 
-const props = defineProps<{ item: AnswerItem; showPlace?: boolean }>();
+defineProps<{ item: AnswerItem; showPlace?: boolean }>();
 const perspectiveBase = inject<string>('perspectiveBase', '');
 
-const place = () => {
-  const { file, line, side, specLabel } = props.item;
-  const parts = [];
-  if (file) parts.push(line === null ? file : `${file}:${line}${side === 'LEFT' ? '（変更前）' : ''}`);
-  if (specLabel) parts.push(specLabel);
-  return parts.join(' ・ ');
-};
 </script>
 
 <template>
@@ -20,7 +14,7 @@ const place = () => {
       実際の指摘
       <a :href="`${perspectiveBase}${item.perspective}/`" class="badge">{{ item.perspectiveTitle }}</a>
     </div>
-    <p v-if="showPlace" class="place">{{ place() }}</p>
+    <p v-if="showPlace" class="place">{{ placeLabel(item) }}</p>
     <p class="text">{{ item.note }}</p>
     <p class="why"><span class="label">見るところ</span>{{ item.lookAt }}</p>
     <ul v-if="item.docs.length" class="docs">

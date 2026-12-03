@@ -6,7 +6,7 @@ import { answerSchema } from './schema.mjs';
 import { paths } from './paths.mjs';
 import { hasLine } from './diff.mjs';
 import { findMentions } from './mentions.mjs';
-import { parseSpecRef } from './spec.mjs';
+import { parseSpecRef, specRefLabel } from './spec.mjs';
 
 export const answerFile = (id) => path.join(paths.answers, `${id}.json`);
 
@@ -32,9 +32,10 @@ export async function readAnswer(id, file = answerFile(id)) {
  * @param {import('astro/zod').infer<typeof answerSchema>} answer
  * @param {{ id: string, mode: string, files: ReturnType<typeof import('./diff.mjs').parseDiff>, perspectiveSlugs: string[], docs: ReturnType<typeof import('./spec.mjs').splitDocs>, categories?: Record<string, string> }} ctx
  *   docs は仕様照合モードの文書（splitDocs の結果。通常モードは空）。
- *   categories は観点の slug → カテゴリ。渡すと、仕様照合モードの条件（SPEC 5「答え」の spec_ref）も確かめる
+ *   categories は観点の slug → カテゴリ。渡すと、仕様照合モードの条件（SPEC 5「答え」の spec_ref）も確かめる。
+ *   problemPerspectives は問題ファイルの perspectives（想定される観点）。渡すと、観点図鑑にあるかも確かめる
  */
-export function checkAnswer(answer, { id, mode, files, perspectiveSlugs, docs, categories }) {
+export function checkAnswer(answer, { id, mode, files, perspectiveSlugs, docs, categories, problemPerspectives = [] }) {
   // 文書が複数のときは "A3" の形、1つのときは数で書く
   const multi = docs.length > 1 || docs.some((d) => d.key !== 'S');
   const errors = [];
@@ -74,5 +75,29 @@ export function checkAnswer(answer, { id, mode, files, perspectiveSlugs, docs, c
   if (categories && mode === 'spec' && !answer.items.some((i) => i.spec_ref !== null && categories[i.perspective] === 'spec')) {
     errors.push('仕様照合モードなのに、仕様の文に結び付いた「仕様との整合」の観点の指摘がありません');
   }
+  for (const slug of problemPerspectives) {
+    if (!perspectiveSlugs.includes(slug)) errors.push(`問題の perspectives にある ${slug} が観点図鑑にありません`);
+  }
   return errors;
+}
+
+/**
+ * 答えを表示用の形にする。各指摘に観点の名前・見るところ・カテゴリと、仕様の文の名前（「仕様 S3」など）を足す。
+ * 練習画面の答え（ビルド）と、練習用のPRの答え合わせ（scripts/post-answers.mjs）が使う。
+ * 想定される観点（問題ファイルの perspectives）も答えの一部として扱い、ここに入れる（問題ページには出さない）
+ * @param {import('astro/zod').infer<typeof answerSchema>} answer
+ * @param {{ problemPerspectives: string[], perspectives: { slug: string, title: string, look_at: string, category: string }[], docs: ReturnType<typeof import('./spec.mjs').splitDocs> }} ctx
+ */
+export function answerView(answer, { problemPerspectives, perspectives, docs }) {
+  const bySlug = new Map(perspectives.map((p) => [p.slug, p]));
+  return {
+    id: answer.id,
+    perspectives: problemPerspectives,
+    items: answer.items.map((item) => {
+      const p = bySlug.get(item.perspective);
+      if (!p) throw new Error(`観点 ${item.perspective} が観点図鑑にありません`);
+      const specLabel = item.spec_ref === null ? null : specRefLabel(item.spec_ref, docs);
+      return { ...item, perspectiveTitle: p.title, lookAt: p.look_at, category: p.category, specLabel };
+    }),
+  };
 }

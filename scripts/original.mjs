@@ -11,7 +11,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { paths } from '../src/lib/paths.mjs';
-import { parseDiff, originalDiffFile } from '../src/lib/diff.mjs';
+import { parseDiff, originalDiffFile, countChanges } from '../src/lib/diff.mjs';
 import { splitDocs, numberedDocs, modeLabel, hasCode } from '../src/lib/spec.mjs';
 import { loadConfig } from '../src/lib/site.mjs';
 import { readProblem, readProblems, readPerspectives } from './lib/content.mjs';
@@ -84,8 +84,8 @@ async function finish(id) {
     process.exit(1);
   }
   await fs.writeFile(originalDiffFile(id), text);
-  const changed = files.reduce((n, f) => n + f.hunks.reduce((m, h) => m + h.rows.filter((r) => r.kind !== 'ctx').length, 0), 0);
-  console.log(`差分: ${originalDiffFile(id)}（${files.length} ファイル、変更 ${changed} 行）`);
+  const { add, del } = countChanges(files);
+  console.log(`差分: ${originalDiffFile(id)}（${files.length} ファイル、変更 ${add + del} 行）`);
   for (const f of files) console.log(`  ${f.status} ${f.name}`);
 }
 

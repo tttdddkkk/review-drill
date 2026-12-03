@@ -167,3 +167,17 @@ test('メンションで依頼したお題作りの結果を、IDとリンクだ
   // 元の PR への参照があれば報告しない
   assert.throws(() => notifyMessage({ ...base, ids: ['x'], prs: { x: 'https://github.com/other/repo/pull/1' }, results: {} }));
 });
+
+test('依頼の入力の共通部分：数・少ないものから回す・観点', async () => {
+  const { parseCount, leastUsed, rotateFrom, preferredPerspectives, isAuto } = await import('../scripts/lib/inputs.mjs');
+  assert.ok(isAuto(undefined) && isAuto('') && isAuto(' auto ') && !isAuto('1'));
+  assert.equal(parseCount('auto', 2), 2);
+  assert.equal(parseCount(' 3 ', 1), 3);
+  for (const bad of ['0', '6', '1.5', 'x']) assert.throws(() => parseCount(bad, 1), /count は 1〜5 の整数です/);
+  assert.equal(leastUsed(['a', 'b', 'c'], (x) => ({ a: 2, b: 1, c: 1 })[x]), 'b');
+  assert.deepEqual([0, 1, 2, 3].map((i) => rotateFrom(['a', 'b', 'c'], 'b', i)), ['b', 'c', 'a', 'b']);
+  const ps = [{ slug: 'x', examples: [1] }, { slug: 'y', examples: [1, 2] }, { slug: 'z', examples: [1] }];
+  assert.deepEqual(preferredPerspectives('auto', { perspectives: ps, pool: ps, limit: 2 }), ['y', 'x']);
+  assert.deepEqual(preferredPerspectives('z', { perspectives: ps, pool: [] }), ['z']);
+  assert.throws(() => preferredPerspectives('nope', { perspectives: ps, pool: ps }), /観点図鑑にありません/);
+});

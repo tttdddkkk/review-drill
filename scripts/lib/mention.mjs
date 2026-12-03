@@ -5,7 +5,7 @@ import { resolveRequest } from './request.mjs';
 import { resolveOriginalRequest } from './original.mjs';
 import { findSourceRefs } from './guard.mjs';
 
-const AUTO = 'auto';
+import { AUTO } from './inputs.mjs';
 // 入力欄に入る文字列。改行や制御文字、シェルやテンプレートで意味を持つ記号を入れない
 const SAFE = /^[\p{L}\p{N} ._+#/-]{1,40}$/u;
 // 読み取れなかった理由。返信に書くので、改行やメンション（@）、マークダウンの記号を入れない

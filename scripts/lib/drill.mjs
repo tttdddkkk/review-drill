@@ -2,6 +2,7 @@
 // GitHub API の応答を受け取って判断・整形するだけの関数にして、テストできるようにしている。
 import { findSourceRefs } from './guard.mjs';
 import { findMentions } from '../../src/lib/mentions.mjs';
+import { placeLabel } from '../../src/lib/place.mjs';
 import { numberedDocs, parseSpecRef, hasCode, modeLabel } from '../../src/lib/spec.mjs';
 
 /** 転載を認めるライセンス（SPDX ID） */
@@ -183,10 +184,7 @@ export function answerComments(answer, { mode, siteUrl, perspectiveUrl, checklis
   const expected = new Set([...answer.perspectives, ...answer.items.map((i) => i.perspective)]);
   const lines = [ANSWER_MARKER, `## 答え合わせ（実際の指摘 ${answer.items.length} 件）`, ''];
   answer.items.forEach((item, i) => {
-    const place = [item.file && (item.line === null ? item.file : `${item.file}:${item.line}${item.side === 'LEFT' ? '（変更前）' : ''}`), item.specLabel]
-      .filter(Boolean)
-      .join(' ・ ');
-    lines.push(`${i + 1}. **${item.perspectiveTitle}**（\`${place}\`）：${item.note}`);
+    lines.push(`${i + 1}. **${item.perspectiveTitle}**（\`${placeLabel(item)}\`）：${item.note}`);
   });
   if (specOnly.length) {
     lines.push('', '仕様（設計書）の文への指摘は、本文の番号で示しています。行コメントにはしていません。');
