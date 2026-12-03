@@ -5,12 +5,26 @@
 //   node scripts/check-push-scope.mjs --text <file>   PRのタイトルと本文などを確かめる
 //
 // - コミットメッセージ・PRの本文に、元のOSSのPR・Issueへの参照がないこと
-// - お題を作るワークフローのコミットが、問題ファイルの追加だけであること
+// - ワークフローのコミットが、問題ファイルの追加か、お題の取り下げだけであること
 import { parseArgs } from 'node:util';
 import fs from 'node:fs/promises';
-import { checkPushedCommits, findSourceRefs } from './lib/guard.mjs';
+import { checkPushedCommits, findSourceRefs, RETIRED_IDS_FILE } from './lib/guard.mjs';
 import { git } from './lib/git.mjs';
 const ownRepo = process.env.GITHUB_REPOSITORY ?? '';
+
+/**
+ * retired-ids.txt で足した行・消した行（空行は除く）。
+ * 末尾の改行を足しただけの行（同じ行が消えて足される）は変更に数えない
+ */
+async function retiredIdsLines(sha) {
+  const patch = await git(['diff-tree', '--no-commit-id', '-p', '-U0', '--root', sha, '--', RETIRED_IDS_FILE]);
+  const lines = patch.split('\n').filter((l) => !l.startsWith('+++') && !l.startsWith('---'));
+  const pick = (sign) => lines.filter((l) => l.startsWith(sign)).map((l) => l.slice(1).trim()).filter(Boolean);
+  const added = pick('+');
+  const removed = pick('-');
+  const unchanged = (l, other) => other.includes(l);
+  return { added: added.filter((l) => !unchanged(l, removed)), removed: removed.filter((l) => !unchanged(l, added)) };
+}
 
 async function commitsIn(range) {
   const shas = (await git(['rev-list', '--no-merges', range])).split('\n').filter(Boolean);
@@ -24,7 +38,7 @@ async function commitsIn(range) {
           const [status, ...rest] = l.split('\t');
           return { status: status[0], path: rest.at(-1) };
         });
-      return { sha, authorEmail, message: message.join('\n'), files };
+      return { sha, authorEmail, message: message.join('\n'), files, retiredIdsLines: await retiredIdsLines(sha) };
     }),
   );
 }

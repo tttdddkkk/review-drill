@@ -156,7 +156,9 @@ Issue の本文かコメントで `@claude` に頼むと、「お題を作る」
 
 答えが差分だけから導けないなど、お題として成り立たないものは取り下げる。
 
-1. `src/content/problems/<id>.md`（オリジナルのお題は `<id>.diff` も）を消し、`src/content/problems/retired-ids.txt` に ID を書き足す（PR にする）
+Actions の「お題を取り下げる」ワークフロー（`retire-problem.yml`）を手動実行し、ID を入れる（空白区切りで複数可）。次の3つをまとめて行う（ADR 0016）。
+
+1. `src/content/problems/<id>.md`（オリジナルのお題は `<id>.diff` も）を消し、`src/content/problems/retired-ids.txt` に ID を書き足して、`main` に直接 push する
 2. `answers` ブランチの `<id>.json` を消す
 3. 練習用の PR（`drill/<id>`）を閉じる
 
