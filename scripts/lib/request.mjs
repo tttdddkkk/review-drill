@@ -53,7 +53,7 @@ export function searchQuery(repo, mode) {
 
 /** 候補を探す1ページの件数と、見るページの上限（SPEC 7「手順」1） */
 export const SEARCH_PER_PAGE = 20;
-export const SEARCH_MAX_PAGE = 5;
+const SEARCH_MAX_PAGE = 5;
 
 /** 検索結果に次のページがあるか。GitHub の検索は 1000 件までしか返さない */
 export function hasMorePages(page, total) {

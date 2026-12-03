@@ -12,7 +12,7 @@ export function parsePrUrl(url) {
 /** bot のアカウントか */
 export const isBotUser = (user) => user?.type === 'Bot' || /\[bot\]$/.test(user?.login ?? '');
 /** bot か、ユーザーが分からない（レビューとして数えない） */
-export const isBot = (user) => !user || isBotUser(user);
+const isBot = (user) => !user || isBotUser(user);
 
 /** 依存パッケージの更新に見えるタイトル */
 export const looksLikeDepsUpdate = (title) => /^(chore|build|fix)\(deps\)|^bump\b|^update dependency/i.test(title);

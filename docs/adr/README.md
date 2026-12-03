@@ -23,3 +23,4 @@
 | [0014](0014-mention-dispatches-workflows.md) | メンションの依頼は、Claude が読み取り、手動実行と同じワークフローを呼び出す | 採用 |
 | [0015](0015-spec-formats.md) | 仕様照合モードに4つの形式を置き、仕様・設計書は PR の本文に載せる | 採用 |
 | [0016](0016-retire-by-workflow.md) | お題の取り下げをワークフローで行い、`main` に直接 push する | 採用 |
+| [0017](0017-keep-code-clean-in-ci.md) | 型・重複・未使用のコードを CI で検出し、置き場所の決まりを CLAUDE.md に書く | 採用 |

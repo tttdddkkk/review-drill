@@ -75,5 +75,3 @@ export async function getAnswer(problem: Problem) {
 
   return answerView(answer, { problemPerspectives: problem.data.perspectives, perspectives, docs: getDocs(problem) });
 }
-
-export type AnswerView = NonNullable<Awaited<ReturnType<typeof getAnswer>>>;

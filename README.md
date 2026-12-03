@@ -26,6 +26,9 @@ npm install
 npm run demo        # テスト用のお題（tests/fixtures）で練習画面を開く
 npm test            # 単体テスト
 npm run build:demo  # テスト用のお題でビルド
+npm run typecheck   # 型の検査（astro check）
+npm run dup         # 重複したコードの検出（jscpd）
+npm run knip        # 使っていないファイル・export・依存の検出（knip）
 ```
 
 ### 本物のお題で動かす
@@ -194,8 +197,8 @@ Actions の「お題を取り下げる」ワークフロー（`retire-problem.ym
 
 `.github/workflows/ci.yml`。PR と `main` への push で動く。
 
-- `test`：単体テストと、テスト用のお題でのビルド
-- `guard`：コミットメッセージや PR の本文に元の OSS の PR・Issue への参照（URL や `owner/repo#123`）がないこと、お題のワークフローのコミットが問題ファイルの追加だけであることを確かめる
+- `test`：単体テスト、型の検査、重複と未使用のコードの検出、テスト用のお題でのビルド
+- `guard`：コミットメッセージや PR の本文に元の OSS の PR・Issue への参照（URL や `owner/repo#123`）がないこと、ワークフローのコミットが問題ファイルの追加か取り下げだけであることを確かめる
 
 ### リンク確認
 

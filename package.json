@@ -10,7 +10,10 @@
     "build:demo": "PROBLEMS_DIR=tests/fixtures/problems ANSWERS_DIR=tests/fixtures/answers DIFF_CACHE_DIR=tests/fixtures/diffs astro build",
     "fetch-problem": "node scripts/fetch-problem.mjs",
     "check-answer": "node scripts/check-answer.mjs",
-    "test": "node --test \"tests/**/*.test.mjs\""
+    "test": "node --test \"tests/**/*.test.mjs\"",
+    "typecheck": "astro check",
+    "dup": "jscpd",
+    "knip": "knip"
   },
   "engines": {
     "node": ">=22.12"
@@ -22,5 +25,11 @@
     "shiki": "4.0.2",
     "vue": "3.5.46",
     "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "jscpd": "5.4.3",
+    "knip": "6.48.0",
+    "typescript": "6.0.3"
   }
 }

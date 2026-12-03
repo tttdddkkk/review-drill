@@ -44,8 +44,12 @@ export const FORMATS = /** @type {const} */ ({
   'docs-impl': { label: '複数の設計書と実装', multi: true, code: true },
 });
 export const FORMAT_KEYS = /** @type {(keyof typeof FORMATS)[]} */ (Object.keys(FORMATS));
-/** 形式を書いていない仕様照合モードのお題は、仕様書と実装（以前からの形） */
-export const formatOf = (problem) => (problem.mode === 'spec' ? problem.format ?? 'spec-impl' : null);
+/**
+ * 形式を書いていない仕様照合モードのお題は、仕様書と実装（以前からの形）
+ * @param {{ mode: string, format?: string }} problem
+ * @returns {keyof typeof FORMATS | null}
+ */
+export const formatOf = (problem) => (problem.mode === 'spec' ? /** @type {keyof typeof FORMATS} */ (problem.format ?? 'spec-impl') : null);
 /** コード（差分）があるお題か。通常モードは必ずある */
 export const hasCode = (problem) => {
   const f = formatOf(problem);

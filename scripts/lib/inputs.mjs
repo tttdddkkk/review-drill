@@ -4,7 +4,7 @@ import { sortPerspectives } from '../../src/lib/site.mjs';
 
 export const AUTO = 'auto';
 /** 1回の依頼で作れる問題の数の上限 */
-export const MAX_COUNT = 5;
+const MAX_COUNT = 5;
 
 export const val = (v) => (v ?? '').trim();
 /** 空か auto なら初期値を使う */

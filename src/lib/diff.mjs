@@ -15,7 +15,7 @@ export function diffCacheFile(base, head) {
  * base...head の差分を返す。キャッシュにあればそれを使い、なければ GitHub API から取得して保存する。
  * SHA の中身は変わらないので、キャッシュは消さない限り有効。
  */
-export async function loadDiff({ repo, base, head }) {
+async function loadDiff({ repo, base, head }) {
   const file = diffCacheFile(base, head);
   try {
     return await fs.readFile(file, 'utf8');
@@ -46,7 +46,7 @@ const KIND = { insert: 'add', delete: 'del', context: 'ctx' };
 
 /**
  * unified diff を表示用の形にする。
- * @returns {{ name: string, oldName: string, status: string, hunks: { header: string, rows: { kind: 'add'|'del'|'ctx', oldNo: number|null, newNo: number|null, text: string }[] }[] }[]}
+ * @returns {{ name: string, oldName: string, status: 'added'|'deleted'|'renamed'|'modified', hunks: { header: string, rows: { kind: 'add'|'del'|'ctx', oldNo: number|null, newNo: number|null, text: string }[] }[] }[]}
  */
 export function parseDiff(text) {
   return parse(text).map((f) => {
