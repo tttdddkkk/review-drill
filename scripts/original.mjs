@@ -14,33 +14,20 @@ import { paths } from '../src/lib/paths.mjs';
 import { parseDiff, originalDiffFile, countChanges } from '../src/lib/diff.mjs';
 import { splitDocs, numberedDocs, modeLabel, hasCode } from '../src/lib/spec.mjs';
 import { loadConfig } from '../src/lib/site.mjs';
-import { readProblem, readProblems, readPerspectives } from './lib/content.mjs';
+import { readProblem } from './lib/content.mjs';
 import { nextId, usedIds } from './lib/ids.mjs';
 import { git } from './lib/git.mjs';
+import { writeRequest, readRequest, REQUEST_FILE } from './lib/request-file.mjs';
 import { resolveOriginalRequest, originalMarkdown, normalizeNoIndexDiff, checkLimits } from './lib/original.mjs';
 
 const workDir = (id) => path.join('.work', 'orig', id);
 
-async function prepare() {
-  const request = resolveOriginalRequest(
-    {
-      mode: process.env.INPUT_MODE,
-      format: process.env.INPUT_FORMAT,
-      tech: process.env.INPUT_TECH,
-      perspective: process.env.INPUT_PERSPECTIVE,
-      count: process.env.INPUT_COUNT,
-    },
-    { config: loadConfig(), problems: await readProblems(), perspectives: await readPerspectives() },
-  );
-  await fs.mkdir('.work', { recursive: true });
-  await fs.writeFile('.work/request.json', JSON.stringify(request, null, 2) + '\n');
-  console.log(JSON.stringify(request));
-}
+const prepare = () => writeRequest(resolveOriginalRequest, ['mode', 'format', 'tech', 'perspective', 'count']);
 
 async function start(n) {
-  const request = JSON.parse(await fs.readFile('.work/request.json', 'utf8'));
+  const request = await readRequest();
   const slot = request.problems[Number(n) - 1];
-  if (!slot) throw new Error(`.work/request.json に ${n} 番目の問題がありません`);
+  if (!slot) throw new Error(`${REQUEST_FILE} に ${n} 番目の問題がありません`);
   // 取り下げたお題のIDも数えて、同じIDを使い回さない
   const id = nextId('orig', (await usedIds()).all);
   await fs.mkdir(path.join(workDir(id), 'base'), { recursive: true });

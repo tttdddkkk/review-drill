@@ -1,0 +1,9 @@
+{
+  "path": ["src", "scripts"],
+  "format": ["javascript", "typescript", "vue", "astro"],
+  "minLines": 4,
+  "minTokens": 40,
+  "threshold": 0,
+  "reporters": ["console"],
+  "noTips": true
+}

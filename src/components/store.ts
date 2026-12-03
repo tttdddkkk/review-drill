@@ -3,7 +3,7 @@ import { reactive, inject, provide, type InjectionKey } from 'vue';
 import { itemKeys } from '../lib/place.mjs';
 
 // コメントの置き場所のキー（ブラウザ以外のテストからも使うので place.mjs に置いている）
-export { codeKey, fileKey, specKey, parseKey, itemKeys, hasNearbyComment } from '../lib/place.mjs';
+export { codeKey, fileKey, specKey, hasNearbyComment } from '../lib/place.mjs';
 
 export type Side = 'RIGHT' | 'LEFT';
 
@@ -22,7 +22,7 @@ export interface AnswerItem {
   docs: { title: string; url: string; checked: string }[];
 }
 
-export interface Answer {
+interface Answer {
   id: string;
   perspectives: string[];
   items: AnswerItem[];

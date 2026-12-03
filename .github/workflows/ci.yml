@@ -25,6 +25,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # 型の検査、重複と未使用のコードの検出（ADR 0017）
+      - run: npm run typecheck
+      - run: npm run dup
+      - run: npm run knip
       # テスト用のお題でビルドする（本物のお題のビルドはデプロイのワークフローで行う）
       - run: npm run build:demo
 

@@ -4,7 +4,7 @@ import { useStore, codeKey, fileKey, type Side } from './store';
 import InlineNotes from './InlineNotes.vue';
 import { rowSide, rowLine } from '../lib/place.mjs';
 
-export interface Row {
+interface Row {
   kind: 'add' | 'del' | 'ctx';
   oldNo: number | null;
   newNo: number | null;

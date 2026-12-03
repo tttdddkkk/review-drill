@@ -6,7 +6,7 @@ import { placeLabel } from '../../src/lib/place.mjs';
 import { numberedDocs, parseSpecRef, hasCode, modeLabel } from '../../src/lib/spec.mjs';
 
 /** 転載を認めるライセンス（SPDX ID） */
-export const PERMISSIVE_LICENSES = ['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', '0BSD'];
+const PERMISSIVE_LICENSES = ['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', '0BSD'];
 export const isPermissive = (spdx) => PERMISSIVE_LICENSES.includes(spdx ?? '');
 
 export const baseBranch = (id) => `drill-base/${id}`;
@@ -29,7 +29,7 @@ export function siteUrlOf(ownRepo, sub = '') {
 export const problemUrlOf = (ownRepo, id) => siteUrlOf(ownRepo, `problems/${id}/`);
 
 /** 元のリポジトリの設定ファイルは置かない（元のワークフローがこのリポジトリで動くのを防ぐ） */
-export const isExcludedPath = (p) => p === '.github' || p.startsWith('.github/');
+const isExcludedPath = (p) => p === '.github' || p.startsWith('.github/');
 
 /**
  * 差分のファイルから、練習用ブランチに置くファイルを決める。

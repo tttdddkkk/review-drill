@@ -30,7 +30,7 @@ export async function readAnswer(id, file = answerFile(id)) {
 /**
  * 答えが問題と差分に合っているかを調べ、問題点の一覧を返す（空なら合格）。
  * @param {import('astro/zod').infer<typeof answerSchema>} answer
- * @param {{ id: string, mode: string, files: ReturnType<typeof import('./diff.mjs').parseDiff>, perspectiveSlugs: string[], docs: ReturnType<typeof import('./spec.mjs').splitDocs>, categories?: Record<string, string> }} ctx
+ * @param {{ id: string, mode: string, files: ReturnType<typeof import('./diff.mjs').parseDiff>, perspectiveSlugs: string[], docs: ReturnType<typeof import('./spec.mjs').splitDocs>, categories?: Record<string, string>, problemPerspectives?: string[] }} ctx
  *   docs は仕様照合モードの文書（splitDocs の結果。通常モードは空）。
  *   categories は観点の slug → カテゴリ。渡すと、仕様照合モードの条件（SPEC 5「答え」の spec_ref）も確かめる。
  *   problemPerspectives は問題ファイルの perspectives（想定される観点）。渡すと、観点図鑑にあるかも確かめる

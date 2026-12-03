@@ -53,13 +53,13 @@ export const problemSchema = z.object({
   created: z.coerce.date(),
 });
 
-export const docLinkSchema = z.object({
+const docLinkSchema = z.object({
   title: z.string().min(1),
   url: z.url(),
   checked: yearMonth,
 });
 
-export const answerItemSchema = z.object({
+const answerItemSchema = z.object({
   // 指摘の場所。仕様の「抜け」のようにコードに場所がない指摘は file も line も null にし、spec_ref だけを書く
   file: z.string().min(1).nullable(),
   // 差分上の行番号（null ならファイル全体への指摘）。side が RIGHT なら変更後、LEFT なら変更前（削除行）の行番号
