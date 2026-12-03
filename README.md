@@ -2,6 +2,8 @@
 
 コードレビューの力を鍛えるための、個人用のリポジトリ。OSSのマージ済みPRを題材に自分でレビューし、実際のレビューの指摘と答え合わせをする。仕様は [SPEC.md](SPEC.md)、判断の経緯は [docs/adr/](docs/adr/) を参照。
 
+公開URL：https://tttdddkkk.github.io/review-drill/
+
 ## 構成
 
 | 場所 | 中身 |
@@ -210,5 +212,3 @@ Issue の本文かコメントで `@claude` に頼むと、「お題を作る」
 - `answers` ブランチだけを直したときは自動では動かないので、Actions タブから手動で実行する
 
 事前の設定：Settings → Pages → Build and deployment の Source を「GitHub Actions」にする。
-
-公開URL：https://tttdddkkk.github.io/review-drill/
